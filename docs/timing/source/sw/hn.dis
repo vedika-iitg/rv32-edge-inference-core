@@ -1,0 +1,26 @@
+00000000 <_start>:
+   0:	00000013          	addi	zero,zero,0
+   4:	10000513          	addi	a0,zero,256
+   8:	20000593          	addi	a1,zero,512
+   c:	21000613          	addi	a2,zero,528
+  10:	5dc00693          	addi	a3,zero,1500
+  14:	00002e37          	lui	t3,0x2
+  18:	424e0e13          	addi	t3,t3,1060 # 2424 <__global_pointer$+0xbd0>
+  1c:	30000793          	addi	a5,zero,768
+
+00000020 <loop>:
+  20:	00052283          	lw	t0,0(a0)
+  24:	0005a303          	lw	t1,0(a1)
+  28:	00452383          	lw	t2,4(a0)
+  2c:	0045ae83          	lw	t4,4(a1)
+  30:	01d3868b          	.insn	4, 0x01d3868b
+  34:	0062868b          	.insn	4, 0x0062868b
+  38:	00850513          	addi	a0,a0,8
+  3c:	00858593          	addi	a1,a1,8
+  40:	fec590e3          	bne	a1,a2,20 <loop>
+  44:	01c6970b          	.insn	4, 0x01c6970b
+  48:	00e78023          	sb	a4,0(a5)
+  4c:	00178793          	addi	a5,a5,1
+
+00000050 <done>:
+  50:	0000006f          	jal	zero,50 <done>
