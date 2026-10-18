@@ -31,7 +31,7 @@ The body is every instruction from `PC(lp.setup) + 4` up to and including `rs2`.
 | Branch or jump inside the body | allowed only if it does not leave the body. A taken branch in EX has priority over the loop jump in the same cycle |
 | Branch out of the body | not allowed while the loop is active (the unit would still be armed) |
 | Stalls | the counter only moves when fetch actually advances (`fetch_advance`) |
-| Minimum body | **at least 2 instructions**, and the setup must be executed before fetch reaches the last body instruction. With fetch running ahead of EX, a 1-instruction body would be fetched before the unit is armed. Confirm the exact minimum from the timing diagram |
+| Minimum body | **at least 3 instructions.** When lp.setup executes, fetch is already 2 instructions ahead, so a shorter body is fetched past its end before the unit is armed (found in the week-1 timing simulation) |
 | Interrupts / exceptions | none in this core |
 
 ## How the unit decides (one cycle)
@@ -59,5 +59,18 @@ Note `lui` + `addi` instead of `la`: `la` becomes AUIPC, which the course core d
 
 ## Tests the Milestone 3 testbench must include
 
-N = 0, 1, 2 and a large N; a 2-instruction body; a stall in the middle of the body;
+N = 0, 1, 2 and a large N; a 3-instruction body (the minimum); a stall in the middle of the body;
 a taken branch on the same cycle as the loop jump; re-arming a second loop after the first ends.
+
+## Verified (week 2, tb/tb_hw_loop.v)
+
+| Case | Result |
+|---|---|
+| N = 0, 1, 2, 5, 100, 3-instruction body | executes exactly max(N,1) bodies, no extra instructions |
+| 4-instruction body, 30% random stall cycles | correct (count moves only when fetch advances) |
+| N = 50 with 60% stall cycles | correct |
+| taken branch inside the body on the same cycle as the loop jump | branch wins, count not decremented by the squashed fetch |
+| second lp.setup after the first loop ends | re-arms correctly |
+
+The draft body (11 Oct) fails 4 of these 9 cases: both stall cases, the branch case and the re-arm case.
+
