@@ -10,13 +10,15 @@
 // the unit redirects fetch to the first body instruction, so the loop costs
 // no branch instruction and no 2-cycle taken-branch bubble.
 //
-// Ports frozen for Milestone 2 (11 Oct 2026). Owner: Yukta.
-// Changes from the draft (audit-log.md finding 11), body to finish in Milestone 3:
-//   - setup_pc comes from the ID/EX register (PC of the lp.setup itself),
-//     not fetch_pc, which runs ahead of EX
-//   - fetch_advance: only count when fetch really moves on (not during a stall)
-//   - branch_taken: a real taken branch/jump in EX wins over the loop jump
-//   - loop_active output so the core (and counters) can see the loop state
+// Week 2 (Yukta): the Milestone 3 TODOs are done:
+//   - the count only moves when fetch really advances (fetch_advance), so a
+//     stall cannot eat an iteration
+//   - a taken branch/jump in EX this cycle wins: fetch goes to the branch
+//     target, and the fetch of the end address that it squashes is NOT
+//     counted (at_end is gated with !branch_taken)
+//   - N = 0 behaves like N = 1 (the body is already in the pipeline when
+//     lp.setup executes, so it cannot be skipped cheaply)
+// Test: tb/tb_hw_loop.v (count 0/1/2/5/100, stalls, branch in the body, re-arm).
 // =============================================================================
 module hw_loop_unit (
     input             clk,
@@ -35,16 +37,14 @@ module hw_loop_unit (
     output     [31:0] loop_target,      // first body instruction = setup_pc + 4
     output            loop_active
 );
-    reg [31:0] loop_count;
+    reg [31:0] loop_count;              // iterations still to START, including the current one
     reg [31:0] loop_start_pc;
     reg [31:0] loop_end_pc;
     reg        active;
 
-    wire at_end = active && (fetch_pc == loop_end_pc);
+    // fetch is at the last body instruction, and no branch is redirecting it
+    wire at_end = active && (fetch_pc == loop_end_pc) && !branch_taken;
 
-    // Draft body, unchanged apart from signal names.
-    // TODO(Yukta, Milestone 3): qualify the decrement with fetch_advance and
-    // give branch_taken priority; then run tb/tb_hw_loop.v against tests/hwloop_ref.py.
     always @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
             loop_count    <= 32'h0;
@@ -55,12 +55,12 @@ module hw_loop_unit (
             loop_count    <= setup_count;
             loop_end_pc   <= setup_end;
             loop_start_pc <= setup_pc + 32'd4;
-            active        <= (setup_count > 32'd0);
-        end else if (at_end) begin
+            active        <= 1'b1;                    // N = 0 runs once, like N = 1
+        end else if (at_end && fetch_advance) begin
             if (loop_count > 32'd1)
-                loop_count <= loop_count - 32'd1;
+                loop_count <= loop_count - 32'd1;     // jump back, one fewer to go
             else
-                active <= 1'b0;
+                active <= 1'b0;                       // last iteration: fall through
         end
     end
 
