@@ -1,43 +1,25 @@
 `timescale 1ns/1ps
-
+// =============================================================================
+// mmio_decoder.v - which device does a data address belong to?
+// Decodes addr[31:16] (docs/memory_map.md). Purely combinational.
+//
+//   0x0000_xxxx  DMEM (64 KB)      0x9000_xxxx  UART      0xA000_xxxx  7-segment
+//   anything else (incl. 0x8000_xxxx, reserved): no device -> bad_addr
+//
+// soc.v uses one copy for the READ address (in EX) and one for the WRITE
+// address (in WB), because a load and a store can be in flight in the same cycle.
+// Week 2, Vidhathri (replaces the draft, which had no read side and no 7-seg).
+// =============================================================================
 module mmio_decoder (
     input  [31:0] addr,
-    input         mem_req,
-    output reg    sel_sram,
-    output reg    sel_neuro_cfg,
-    output reg    sel_hw_loop,
-    output reg    sel_uart,
-    output reg    sel_7seg,
-    output reg    decode_error
+    output        sel_dmem,
+    output        sel_uart,
+    output        sel_seg,
+    output        bad_addr
 );
-
-    localparam SRAM_BASE   = 16'h0000;
-    localparam PERIPH_BASE = 16'h8000;
-    localparam UART_BASE   = 16'h9000;
-    localparam SEGS_BASE   = 16'hA000;
-
-    always @(*) begin
-        sel_sram      = 1'b0;
-        sel_neuro_cfg = 1'b0;
-        sel_hw_loop   = 1'b0;
-        sel_uart      = 1'b0;
-        sel_7seg      = 1'b0;
-        decode_error  = 1'b0;
-
-        if (mem_req) begin
-            case (addr[31:16])
-                SRAM_BASE:   sel_sram      = 1'b1;
-                PERIPH_BASE: begin
-                    case (addr[15:4])
-                        12'h000: sel_neuro_cfg = 1'b1;
-                        12'h001: sel_hw_loop   = 1'b1;
-                        default: decode_error  = 1'b1;
-                    endcase
-                end
-                UART_BASE:   sel_uart      = 1'b1;
-                SEGS_BASE:   sel_7seg      = 1'b1;
-                default:     decode_error  = 1'b1;
-            endcase
-        end
-    end
+    wire [15:0] page = addr[31:16];
+    assign sel_dmem = (page == 16'h0000);
+    assign sel_uart = (page == 16'h9000);
+    assign sel_seg  = (page == 16'hA000);
+    assign bad_addr = !(sel_dmem || sel_uart || sel_seg);
 endmodule
