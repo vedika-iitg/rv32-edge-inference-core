@@ -9,13 +9,16 @@
 //   LED[14]                 bus error (load/store to an unmapped address)
 //   LED[13:0]               PC bits 15:2 (word address; "frozen" = program spinning)
 //
-// Clock: the board's 100 MHz drives the core directly. If Vivado's timing report
-// shows negative WNS, follow "50 MHz fallback" in week2 GUIDE.md: a Clocking
-// Wizard makes 50 MHz and CLK_HZ below must be changed to 50_000_000.
+// Clock: 50 MHz from an MMCM. At 100 MHz Vivado reported WNS = -2.023 ns
+// (165 failing endpoints, 18 Oct), so the critical path is about 12 ns and
+// 100 MHz cannot work; 50 MHz (20 ns) leaves about 8 ns of margin.
+// MMCM: VCO = 100 MHz x 10 = 1000 MHz (Artix-7 range 600-1200), / 20 = 50 MHz.
+// Vivado derives the 50 MHz clock constraint from the MMCM by itself, so the
+// .xdc keeps its 100 MHz create_clock on the clk pin.
 // Week 2, Vidhathri.
 // =============================================================================
 module top_fpga #(
-    parameter CLK_HZ = 100_000_000,
+    parameter CLK_HZ = 50_000_000,     // core clock after the MMCM
     parameter BAUD   = 115_200
 ) (
     input         clk,                 // 100 MHz, pin E3
@@ -27,19 +30,40 @@ module top_fpga #(
     output [7:0]  an,
     output [15:0] led
 );
+    // 100 MHz -> 50 MHz
+    wire clk_fb, clk_fb_buf, clk50_unbuf, clk50, locked;
+    MMCME2_BASE #(
+        .CLKIN1_PERIOD   (10.0),       // 100 MHz in
+        .CLKFBOUT_MULT_F (10.0),       // VCO 1000 MHz
+        .DIVCLK_DIVIDE   (1),
+        .CLKOUT0_DIVIDE_F(20.0)        // 50 MHz out
+    ) u_mmcm (
+        .CLKIN1(clk), .CLKFBIN(clk_fb_buf), .CLKFBOUT(clk_fb),
+        .CLKOUT0(clk50_unbuf), .LOCKED(locked),
+        .RST(1'b0), .PWRDWN(1'b0),
+        .CLKFBOUTB(), .CLKOUT0B(), .CLKOUT1(), .CLKOUT1B(), .CLKOUT2(),
+        .CLKOUT2B(), .CLKOUT3(), .CLKOUT3B(), .CLKOUT4(), .CLKOUT5(), .CLKOUT6()
+    );
+    BUFG u_bufg_fb  (.I(clk_fb),      .O(clk_fb_buf));
+    BUFG u_bufg_clk (.I(clk50_unbuf), .O(clk50));
+
     // Reset: assert immediately, release synchronously (2 flip-flops), so every
-    // flip-flop leaves reset on the same clock edge.
-    reg [1:0] rst_sync = 2'b00;
-    always @(posedge clk or negedge cpu_resetn)
-        if (!cpu_resetn) rst_sync <= 2'b00;
-        else             rst_sync <= {rst_sync[0], 1'b1};
+    // flip-flop leaves reset on the same clock edge. Also held until the MMCM
+    // has locked, so the core never runs on an unstable clock.
+    wire       rst_in_n = cpu_resetn & locked;
+    reg  [1:0] rst_sync = 2'b00;
+    always @(posedge clk50 or negedge rst_in_n)
+        if (!rst_in_n) rst_sync <= 2'b00;
+        else           rst_sync <= {rst_sync[0], 1'b1};
     wire reset_n = rst_sync[1];
 
     wire [31:0] pc;
     wire        exception, bus_error;
 
-    soc #(.CLKS_PER_BIT(CLK_HZ / BAUD), .REFRESH_BITS(17)) u_soc (
-        .clk(clk), .reset_n(reset_n),
+    // CLKS_PER_BIT = 50,000,000 / 115,200 = 434 (0.01% baud error)
+    // REFRESH_BITS 16: 2^16 / 50 MHz = 1.3 ms per digit, the same as before
+    soc #(.CLKS_PER_BIT(CLK_HZ / BAUD), .REFRESH_BITS(16)) u_soc (
+        .clk(clk50), .reset_n(reset_n),
         .uart_rx(uart_rx_in), .uart_tx(uart_tx_out),
         .seg(seg), .dp(dp), .an(an),
         .pc(pc), .exception(exception), .bus_error(bus_error));
