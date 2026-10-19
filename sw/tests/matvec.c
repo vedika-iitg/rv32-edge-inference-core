@@ -15,38 +15,54 @@
 #define ROWS 16
 #define COLS 64
 
-static int8_t  W[ROWS][COLS];
-static int8_t  x[COLS];
+static int8_t W[ROWS][COLS];
+static int8_t x[COLS];
 static int32_t y[ROWS];
 
-static uint32_t seed = 2202;
-static int8_t rnd8(void)                       /* xorshift32, low byte as int8 */
+/* Set in main, not with "= 2202" here: an initialised variable gets its
+ * value only from the bitstream, and CPU RESET does not reload DMEM, so a
+ * second run would start from the seed the first run left behind (seen on
+ * the board on 18 Oct: a new CHECK after every reset). */
+#define SEED0 2202u
+static uint32_t seed;
+static int8_t rnd8(void) /* xorshift32, low byte as int8 */
 {
-    seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
     return (int8_t)seed;
 }
 
 static void puthex(uint32_t v)
 {
-    for (int i = 28; i >= 0; i -= 4) uart_putc("0123456789ABCDEF"[(v >> i) & 0xF]);
+    for (int i = 28; i >= 0; i -= 4)
+        uart_putc("0123456789ABCDEF"[(v >> i) & 0xF]);
 }
 
 int main(void)
 {
-    for (int r = 0; r < ROWS; r++)
-        for (int c = 0; c < COLS; c++) W[r][c] = rnd8();
-    for (int c = 0; c < COLS; c++) x[c] = rnd8();
+    seed = SEED0;
 
-    for (int r = 0; r < ROWS; r++) {           /* the part we will time */
+    for (int r = 0; r < ROWS; r++)
+        for (int c = 0; c < COLS; c++)
+            W[r][c] = rnd8();
+    for (int c = 0; c < COLS; c++)
+        x[c] = rnd8();
+
+    for (int r = 0; r < ROWS; r++)
+    { /* the part we will time */
         int32_t acc = 0;
         for (int c = 0; c < COLS; c++)
             acc += W[r][c] * x[c];
         y[r] = acc;
     }
 
-    uint32_t check = 0;                        /* order-sensitive checksum */
-    for (int r = 0; r < ROWS; r++) check = (check << 1 | check >> 31) ^ (uint32_t)y[r];
-    uart_puts("matvec CHECK="); puthex(check); uart_puts("\r\n");
+    uint32_t check = 0; /* order-sensitive checksum */
+    for (int r = 0; r < ROWS; r++)
+        check = (check << 1 | check >> 31) ^ (uint32_t)y[r];
+    uart_puts("matvec CHECK=");
+    puthex(check);
+    uart_puts("\r\n");
     SEG_VALUE = check;
     return 0;
 }
