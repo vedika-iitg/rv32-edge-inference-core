@@ -29,7 +29,7 @@ UART registers use byte addresses. Software should use volatile 32-bit accesses 
 | Offset | Address | Access | Description |
 |---|---|---|---|
 | `0x00` | `0x90000000` | Write | Transmit data; low 8 bits contain the byte |
-| `0x04` | `0x90000004` | Read | Status: bit 0 = transmitter ready; bit 1 = receive data available |
+| `0x04` | `0x90000004` | Read | Status: bit 0 = transmitter ready; bit 1 = receive data available; bit 2 = RX overrun (sticky: a byte arrived before the previous byte was read) |
 | `0x08` | `0x90000008` | Read | Received byte in bits 7:0 |
 
 The proposed UART configuration is 115200 baud, 8 data bits, no parity, and 1 stop bit (8N1). The baud-rate configuration must match the UART RTL and core clock.
@@ -41,7 +41,11 @@ The proposed UART configuration is 115200 baud, 8 data bits, no parity, and 1 st
 3. To receive a byte, poll status bit 1 until data is available.
 4. Read the receive register to obtain the byte.
 
-**Implementation status:** These register definitions are proposed. The Milestone 1 UART is a standalone transmitter/receiver demonstration, not a memory-mapped peripheral. The Milestone 2 UART peripheral must implement the register interface, including receive buffering and status behavior, before software can rely on these definitions.
+### Done in Week 2
+
+- **MMIO decoder read path:** `rsel_uart_q` in `rtl/soc.v` registers the UART read selection to align peripheral read data with the writeback (WB) stage, matching Block RAM read timing.
+- **UART RX and STATUS/RXDATA:** Implemented memory-mapped UART with receive buffering, `STATUS` register (`bit 0` transmitter ready, `bit 1` receive data available, and sticky `bit 2` RX overrun), and `RXDATA` register at offset `+0x8` (reading clears `rx_valid`).
+- **8-digit 7-segment display:** Implemented 8-digit multiplexed common-anode display driver refreshing at approximately 95 Hz (`2^17` cycles per digit switch).
 
 ## 4. Seven-Segment Display
 
