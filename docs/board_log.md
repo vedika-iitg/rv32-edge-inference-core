@@ -15,11 +15,11 @@
 
 | Program | Description | Expected Terminal Output | Expected 7-Segment | Actual Terminal Output | Actual 7-Segment | Status |
 |---|---|---|---|---|---|---|
-| `hello` | UART echo & 7-seg character display | `hello`, then echo typed characters | Hex ASCII of last key (e.g. `00000041` for 'A') | | | Pending verification |
-| `rv32i_test` | RV32I 28-instruction self-test suite | `RV32I OK 28/28` | `0000C0DE` | | | Pending verification |
-| `memtest` | 64 KiB DMEM test (word & subword access) | `memtest: words ...` then `MEM OK (0000003E KB)` | `6400003E` | | | Pending verification |
-| `matvec` | Int8 matrix-vector multiplication baseline | `matvec CHECK=43ABBE90` | `43ABBE90` | | | Pending verification |
-| `fir` | 8-tap FIR filter baseline (64 samples) | `fir CHECK=C9FFF16C` | `C9FFF16C` | | | Pending verification |
+| `hello` | UART echo & 7-seg character display | `hello`, then echo typed characters | Hex ASCII of last key (e.g. `00000041` for 'A') | `hello` followed by echo of `A` | `00000041` | PASS |
+| `rv32i_test` | RV32I 28-instruction self-test suite | `RV32I OK 28/28` | `0000C0DE` | Not verified | Not verified | Not verified |
+| `memtest` | 64 KiB DMEM test (word & subword access) | `memtest: words ...` then `MEM OK (0000003E KB)` | `6400003E` | `memtest: words 0x0000005C-0x0000FC00`<br>`MEM OK (0000003E KB)` | `6400003E` | PASS |
+| `matvec` | Int8 matrix-vector multiplication baseline | `matvec CHECK=43ABBE90` | `43ABBE90` | Not verified | Not verified | Not verified |
+| `fir` | 8-tap FIR filter baseline (64 samples) | `fir CHECK=C9FFF16C` | `C9FFF16C` | `fir CHECK=C9FFF16C` | `09FFF16C` | Needs verification |
 
 ---
 
@@ -35,14 +35,20 @@
 - **Expected 7-Segment Display:** `000000xx` (hex ASCII code of last typed character, e.g., `00000041` for `'A'`).
 - **Actual Terminal Output:**
   ```text
-
+  Connected to COM6
+  Received: b'hello\r\n'
+  Sent: A
+  Received after sending A: b'A'
   ```
 - **Actual 7-Segment Display:**
   ```text
-
+  00000041
   ```
 - **Verification Notes:**
-  - 
+  - Verified from video `IMG_0790.MOV`.
+  - UART connected at 115200 on COM6; core transmitted `hello\r\n` and echoed back `'A'`.
+  - 7-segment display showed `00000041` (ASCII hex for `'A'`).
+  - LED 15 (exception) and LED 14 (bus error) were verified OFF during the test.
 
 ---
 
@@ -55,14 +61,14 @@
 - **Expected 7-Segment Display:** `0000C0DE`
 - **Actual Terminal Output:**
   ```text
-
+  Not verified
   ```
 - **Actual 7-Segment Display:**
   ```text
-
+  Not verified
   ```
 - **Verification Notes:**
-  - 
+  - Not verified; pending teammate verification (Hasini, task H8).
 
 ---
 
@@ -76,14 +82,19 @@
 - **Expected 7-Segment Display:** `6400003E` (`64` on high digits, `003E` hex = 62 KiB tested on low digits)
 - **Actual Terminal Output:**
   ```text
-
+  Listening to FPGA on COM6...
+  memtest: words 0x0000005C-0x0000FC00
+  MEM OK (0000003E KB)
   ```
 - **Actual 7-Segment Display:**
   ```text
-
+  6400003E
   ```
 - **Verification Notes:**
-  - 
+  - Verified from video `IMG_0794.MOV`.
+  - Terminal confirmed memory test passed across `0x0000005C`-`0x0000FC00` reporting `MEM OK (0000003E KB)`.
+  - 7-segment display showed `6400003E`.
+  - LED 15 (exception) and LED 14 (bus error) were verified OFF during the test.
 
 ---
 
@@ -96,14 +107,14 @@
 - **Expected 7-Segment Display:** `43ABBE90`
 - **Actual Terminal Output:**
   ```text
-
+  Not verified
   ```
 - **Actual 7-Segment Display:**
   ```text
-
+  Not verified
   ```
 - **Verification Notes:**
-  - 
+  - Not verified; pending teammate verification.
 
 ---
 
@@ -116,14 +127,17 @@
 - **Expected 7-Segment Display:** `C9FFF16C`
 - **Actual Terminal Output:**
   ```text
-
+  Listening to FPGA on COM6...
+  fir CHECK=C9FFF16C
   ```
 - **Actual 7-Segment Display:**
   ```text
-
+  09FFF16C
   ```
 - **Verification Notes:**
-  - 
+  - Evidence from photo `IMG_0810.HEIC` shows terminal output `fir CHECK=C9FFF16C`.
+  - Discrepancy observed on 7-segment display: expected `C9FFF16C`, but the board displays `09FFF16C` (leftmost digit displays `0` instead of `C`).
+  - Not marked as PASS; recorded as needing verification by a teammate.
 
 ---
 
