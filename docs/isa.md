@@ -31,7 +31,7 @@ All new instructions are R-type:
 | funct3 | Mnemonic | Reads | Writes | Operation | Owner |
 |---|---|---|---|---|---|
 | `000` | `dot4 rd, rs1, rs2` | rs1, rs2, **rd** | rd | `rd = rd + a0*b0 + a1*b1 + a2*b2 + a3*b3`, where `ai = rs1[8i+7:8i]`, `bi = rs2[8i+7:8i]` as signed int8; lane 0 = bits 7:0; result wraps mod 2^32 | Vedika |
-| `001` | `rqrelu rd, rs1, rs2` | rs1, rs2 | rd | `rd = clamp((int64(rs1) * int64(rs2)) >>> 24, 0, 127)`; arithmetic shift, rounds toward minus infinity; for our network `rs2 = 9252` | Bhuvana |
+| `001` | `rqrelu rd, rs1, rs2` | rs1, rs2 | rd | `rd = clamp((int64(rs1) * int16(rs2[15:0])) >>> 24, 0, 127); arithmetic shift, rounds toward minus infinity; bits 31:16 of rs2 are ignored; for our network rs2 = 9252` | Bhuvana |
 | `010` | `relu rd, rs1` | rs1 | rd | `rd = (rs1 < 0) ? 0 : rs1` (rs2 field is ignored; the assembler writes x0) | Bhuvana |
 | `011` | `argmax rd, rs1, rs2` | rs1, rs2, **rd** | rd | `rd` holds `{max_val[15:0], max_idx[15:0]}`. If `int16(rs1[15:0]) > int16(rd[31:16])` then `rd = {rs1[15:0], rs2[15:0]}`, else `rd` is unchanged. Start with `rd = 0x80000000` (value -32768, index 0); the answer is `rd & 0xFFFF`. Strict `>` keeps the first index on a tie, matching `numpy.argmax` | Bhuvana |
 | `100`-`111` | reserved | | | **illegal instruction** | |
