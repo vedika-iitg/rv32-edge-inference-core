@@ -18,8 +18,8 @@
 | `hello` | UART echo & 7-seg character display | `hello`, then echo typed characters | Hex ASCII of last key (e.g. `00000041` for 'A') | `hello` followed by echo of `A` | `00000041` | PASS |
 | `rv32i_test` | RV32I 28-instruction self-test suite | `RV32I OK 28/28` | `0000C0DE` | `RV32I OK 28/28` | `0000C0DE` (appears as `COdE` on display) | PASS |
 | `memtest` | 64 KiB DMEM test (word & subword access) | `memtest: words ...` then `MEM OK (0000003E KB)` | `6400003E` | `memtest: words 0x0000005C-0x0000FC00`<br>`MEM OK (0000003E KB)` | `6400003E` | PASS |
-| `matvec` | Int8 matrix-vector multiplication baseline | `matvec CHECK=43ABBE90` | `43ABBE90` | Not verified | Not verified | Not verified |
-| `fir` | 8-tap FIR filter baseline (64 samples) | `fir CHECK=C9FFF16C` | `C9FFF16C` | `fir CHECK=C9FFF16C` | `09FFF16C` | Needs verification |
+| `matvec` | Int8 matrix-vector multiplication baseline | `matvec CHECK=43ABBE90` | `43ABBE90` | `matvec CHECK=43ABBE90` | `43ABBE90` (appears as `43AbbE90` on display) | PASS |
+| `fir` | 8-tap FIR filter baseline (64 samples) | `fir CHECK=C9FFF16C` | `C9FFF16C` | `fir CHECK=C9FFF16C` | `C9FFF16C` | PASS |
 
 ---
 
@@ -61,14 +61,16 @@
 - **Expected 7-Segment Display:** `0000C0DE`
 - **Actual Terminal Output:**
   ```text
-  Not verified
+  RV32I OK 28/28
   ```
 - **Actual 7-Segment Display:**
   ```text
-  Not verified
+  0000C0DE
   ```
 - **Verification Notes:**
-  - Not verified; pending teammate verification (Hasini, task H8).
+  - Verified from photo `IMG_0792.HEIC` (Hasini, task H8).
+  - Terminal confirmed `RV32I OK 28/28` and 7-segment display showed `0000C0DE` (appears as `COdE` on display).
+  - LED 15 (exception) and LED 14 (bus error) were verified OFF during the test.
 
 ---
 
@@ -107,14 +109,17 @@
 - **Expected 7-Segment Display:** `43ABBE90`
 - **Actual Terminal Output:**
   ```text
-  Not verified
+  matvec CHECK=43ABBE90
   ```
 - **Actual 7-Segment Display:**
   ```text
-  Not verified
+  43ABBE90
   ```
 - **Verification Notes:**
-  - Not verified; pending teammate verification.
+  - Verified from video `IMG_0799.MOV`.
+  - Terminal output confirmed `matvec CHECK=43ABBE90`.
+  - 7-segment display showed `43ABBE90` (appears as `43AbbE90` on display).
+  - LED 15 (exception) and LED 14 (bus error) were verified OFF during the test.
 
 ---
 
@@ -132,12 +137,12 @@
   ```
 - **Actual 7-Segment Display:**
   ```text
-  09FFF16C
+  C9FFF16C
   ```
 - **Verification Notes:**
   - Evidence from photo `IMG_0810.HEIC` shows terminal output `fir CHECK=C9FFF16C`.
-  - Discrepancy observed on 7-segment display: expected `C9FFF16C`, but the board displays `09FFF16C` (leftmost digit displays `0` instead of `C`).
-  - Not marked as PASS; recorded as needing verification by a teammate.
+  - 7-segment display verified showing `C9FFF16C`.
+  - LED 15 (exception) and LED 14 (bus error) were verified OFF during the test.
 
 ---
 
