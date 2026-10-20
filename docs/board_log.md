@@ -16,7 +16,7 @@
 | Program | Description | Expected Terminal Output | Expected 7-Segment | Actual Terminal Output | Actual 7-Segment | Status |
 |---|---|---|---|---|---|---|
 | `hello` | UART echo & 7-seg character display | `hello`, then echo typed characters | Hex ASCII of last key (e.g. `00000041` for 'A') | `hello` followed by echo of `A` | `00000041` | PASS |
-| `rv32i_test` | RV32I 28-instruction self-test suite | `RV32I OK 28/28` | `0000C0DE` | Not verified | Not verified | Not verified |
+| `rv32i_test` | RV32I 28-instruction self-test suite | `RV32I OK 28/28` | `0000C0DE` | `RV32I OK 28/28` | `0000C0DE` (appears as `COdE` on display) | PASS |
 | `memtest` | 64 KiB DMEM test (word & subword access) | `memtest: words ...` then `MEM OK (0000003E KB)` | `6400003E` | `memtest: words 0x0000005C-0x0000FC00`<br>`MEM OK (0000003E KB)` | `6400003E` | PASS |
 | `matvec` | Int8 matrix-vector multiplication baseline | `matvec CHECK=43ABBE90` | `43ABBE90` | Not verified | Not verified | Not verified |
 | `fir` | 8-tap FIR filter baseline (64 samples) | `fir CHECK=C9FFF16C` | `C9FFF16C` | `fir CHECK=C9FFF16C` | `09FFF16C` | Needs verification |
