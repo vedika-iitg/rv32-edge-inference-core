@@ -2,8 +2,8 @@
 // =============================================================================
 // IF_ID.v - stage 1 of the course core: instruction fetch + decode + ID/EX register.
 // The course skeleton (Ritu235/3-Stage-Pipeline, Lab 2) with every TODO filled in.
-// Base RV32I only; the custom-instruction decoder (rtl/neurorv_decode.v) is
-// wired in during week 3.
+// Week 3 (Hasini): the NeuroRV decoder (rtl/neurorv_decode.v) runs next to
+// the base decoder, and its flags travel down ID/EX with the base controls.
 //
 // Facts worth knowing for the viva:
 //   - The IMEM is a synchronous BRAM, so the word arriving now belongs to the
@@ -52,6 +52,14 @@ module IF_ID
     output [4:0]  dest_reg_sel_w,
     output [2:0]  alu_operation_w,
     output        illegal_inst_w,
+    // week 3: NeuroRV flags for the instruction now in EX (docs/isa.md)
+    output        dot4_w,
+    output        rqrelu_w,
+    output        relu_w,
+    output        argmax_w,
+    output        lp_setup_w,
+    output        csr_read_w,
+    output        valid_w,          // 1 = a real instruction, 0 = reset/stall bubble
     output [31:0] instruction_o
 );
 
@@ -71,6 +79,21 @@ assign instruction_o = stall_read_i ? NOP : inst_mem_read_data;
 // raises the exception only if the instruction is not squashed in EX.
 wire bad_fetch = (inst_mem_offset != 2'b00);       // misaligned PC (jalr to odd address)
 
+// Week 3: NeuroRV decode. Our three opcodes (custom-0, custom-1, SYSTEM) are
+// not in the base case statement below, so the base decoder would call them
+// illegal. Instead neurorv_decode decides: a known encoding sets one flag, a
+// reserved one sets nv_illegal (docs/isa.md section 5).
+wire nv_dot4, nv_rqrelu, nv_relu, nv_argmax, nv_lp_setup, nv_csr_read, nv_illegal, nv_reads_rd;
+neurorv_decode u_nv_dec (
+    .instr(instruction_i),
+    .dot4(nv_dot4), .rqrelu(nv_rqrelu), .relu(nv_relu), .argmax(nv_argmax),
+    .lp_setup(nv_lp_setup), .csr_read(nv_csr_read),
+    .illegal(nv_illegal), .reads_rd(nv_reads_rd)
+);
+wire is_nv_opcode = (instruction_i[`OPCODE] == 7'b0001011) ||    // custom-0
+                    (instruction_i[`OPCODE] == 7'b0101011) ||    // custom-1
+                    (instruction_i[`OPCODE] == 7'b1110011);      // SYSTEM (csrrs)
+
 always @(*) begin
     immediate    = 32'h0;
     illegal_inst = 1'b0;
@@ -87,7 +110,7 @@ always @(*) begin
         LUI   : immediate = {instruction_i[31:12], 12'h0};
         JAL   : immediate = {{11{instruction_i[31]}}, instruction_i[31], instruction_i[19:12],
                              instruction_i[20], instruction_i[30:21], 1'b0};
-        default: illegal_inst = 1'b1;
+        default: illegal_inst = is_nv_opcode ? nv_illegal : 1'b1;
     endcase
 end
 
@@ -113,6 +136,13 @@ id_ex_reg u_id_ex (
     .dest_reg_sel_i (instruction_i[`RD]),
     .alu_op_i       (instruction_i[`FUNC3]),
     .illegal_inst_i (illegal_inst || bad_fetch),
+    .dot4_i         (nv_dot4),
+    .rqrelu_i       (nv_rqrelu),
+    .relu_i         (nv_relu),
+    .argmax_i       (nv_argmax),
+    .lp_setup_i     (nv_lp_setup),
+    .csr_read_i     (nv_csr_read),
+    .valid_i        (1'b1),          // only latched when stall_read is 0 (a real word)
 
     .execute_immediate_o (execute_immediate_w),
     .immediate_sel_o     (immediate_sel_w),
@@ -129,7 +159,14 @@ id_ex_reg u_id_ex (
     .src2_sel_o          (src2_select_w),
     .dest_reg_sel_o      (dest_reg_sel_w),
     .alu_op_o            (alu_operation_w),
-    .illegal_inst_o      (illegal_inst_w)
+    .illegal_inst_o      (illegal_inst_w),
+    .dot4_o              (dot4_w),
+    .rqrelu_o            (rqrelu_w),
+    .relu_o              (relu_w),
+    .argmax_o            (argmax_w),
+    .lp_setup_o          (lp_setup_w),
+    .csr_read_o          (csr_read_w),
+    .valid_o             (valid_w)
 );
 endmodule
 
@@ -153,6 +190,13 @@ module id_ex_reg (
     input  [4:0]  dest_reg_sel_i,
     input  [2:0]  alu_op_i,
     input         illegal_inst_i,
+    input         dot4_i,
+    input         rqrelu_i,
+    input         relu_i,
+    input         argmax_i,
+    input         lp_setup_i,
+    input         csr_read_i,
+    input         valid_i,
     output reg [31:0] execute_immediate_o,
     output reg        immediate_sel_o,
     output reg        alu_o,
@@ -168,7 +212,14 @@ module id_ex_reg (
     output reg [4:0]  src2_sel_o,
     output reg [4:0]  dest_reg_sel_o,
     output reg [2:0]  alu_op_o,
-    output reg        illegal_inst_o
+    output reg        illegal_inst_o,
+    output reg        dot4_o,
+    output reg        rqrelu_o,
+    output reg        relu_o,
+    output reg        argmax_o,
+    output reg        lp_setup_o,
+    output reg        csr_read_o,
+    output reg        valid_o
 );
 always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
@@ -177,6 +228,8 @@ always @(posedge clk or negedge reset_n) begin
         mem_write_o <= 1'b0;  mem_to_reg_o <= 1'b0;  arithsubtype_o <= 1'b0;
         pc_o <= 32'h0;  src1_sel_o <= 5'h0;  src2_sel_o <= 5'h0;  dest_reg_sel_o <= 5'h0;
         alu_op_o <= 3'h0;  illegal_inst_o <= 1'b0;
+        dot4_o <= 1'b0;  rqrelu_o <= 1'b0;  relu_o <= 1'b0;  argmax_o <= 1'b0;
+        lp_setup_o <= 1'b0;  csr_read_o <= 1'b0;  valid_o <= 1'b0;   // reset = bubble
     end
     else if (!stall_n) begin
         execute_immediate_o <= immediate_i;      immediate_sel_o <= immediate_sel_i;
@@ -185,6 +238,8 @@ always @(posedge clk or negedge reset_n) begin
         arithsubtype_o <= arithsubtype_i;  pc_o <= pc_i;
         src1_sel_o <= src1_sel_i;  src2_sel_o <= src2_sel_i;  dest_reg_sel_o <= dest_reg_sel_i;
         alu_op_o <= alu_op_i;  illegal_inst_o <= illegal_inst_i;
+        dot4_o <= dot4_i;  rqrelu_o <= rqrelu_i;  relu_o <= relu_i;  argmax_o <= argmax_i;
+        lp_setup_o <= lp_setup_i;  csr_read_o <= csr_read_i;  valid_o <= valid_i;
     end
 end
 endmodule

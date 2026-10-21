@@ -17,6 +17,14 @@
 //      RXDATA has a side effect (it pops the received byte).
 //   3. (Hasini) exception is raised here, in EX, and only for an instruction
 //      that is not squashed; see the note in IF_ID.v.
+//
+// Week 3 (one commit per unit, in this order):
+//   H1 Hasini     NeuroRV decoder in IF_ID; its flags come down ID/EX
+//   H2 Hasini     performance counters + csrrs reads
+//   V1 Vedika     DOT4 in EX (uses the third read port)
+//   Y1 Yukta      hardware loop on the fetch PC
+//   D1 Vidhathri  ex_busy: hold fetch and ID/EX while EX needs a 2nd cycle
+//   B9 Bhuvana    rqrelu (2 cycles), relu, argmax in EX
 // =============================================================================
 module pipe
 #(
@@ -56,6 +64,7 @@ module pipe
     wire               mem_write;
     wire               mem_to_reg;
     wire               illegal_inst;
+    wire               dot4, rqrelu, relu, argmax, lp_setup, csr_read, ex_valid;   // week 3
     wire       [31: 0] execute_immediate;
     wire               alu, lui, jal, jalr, branch;
     reg                stall_read;
@@ -114,6 +123,8 @@ IF_ID IF_ID_stage (
     .pc_w(pc), .src1_select_w(src1_select), .src2_select_w(src2_select),
     .dest_reg_sel_w(dest_reg_sel), .alu_operation_w(alu_operation),
     .illegal_inst_w(illegal_inst),
+    .dot4_w(dot4), .rqrelu_w(rqrelu), .relu_w(relu), .argmax_w(argmax),
+    .lp_setup_w(lp_setup), .csr_read_w(csr_read), .valid_w(ex_valid),
     .instruction_o(instruction)
 );
 
@@ -192,13 +203,19 @@ wb wb_stage (
     .wb_stall_first_o(wb_stall_first), .wb_stall_second_o(wb_stall_second)
 );
 
+// Week 3: a NeuroRV instruction whose unit is not wired into the core yet is
+// treated as illegal: a program that uses it too early lights the exception
+// LED, so the mistake is visible, not a silent wrong answer. Each unit's
+// commit removes its name here.
+wire not_built_yet = dot4 | rqrelu | relu | argmax | lp_setup | csr_read;
+
 // Exception: an illegal / misaligned instruction that really executes (it is
 // in EX and not in the shadow of a taken branch). Sticky until reset.
 reg exception_r;
 always @(posedge clk or negedge reset) begin
     if (!reset)
         exception_r <= 1'b0;
-    else if (!stall_read && illegal_inst && !branch_stall)
+    else if (!stall_read && (illegal_inst || not_built_yet) && !branch_stall)
         exception_r <= 1'b1;
 end
 assign exception = exception_r;
