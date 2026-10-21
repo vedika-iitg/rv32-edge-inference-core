@@ -198,12 +198,33 @@ execute execute (
     .mem_alu_operation(wb_alu_operation)
 );
 
-// PC update: a taken branch/jump in EX redirects fetch, otherwise PC + 4.
+// ---------------------------------------------------------------------------
+// Week 3 (Y1): hardware loop (rtl/hw_loop_unit.v, docs/hwloop_spec.md).
+// lp.setup is armed in EX: count = rs1, end = rs2, start = PC(lp.setup) + 4.
+// The unit watches the PC being FETCHED; when it reaches the end address and
+// iterations remain, the next fetch is the start address instead of PC + 4.
+// So the jump back costs no instruction and no flushed cycle, unlike bne.
+// ---------------------------------------------------------------------------
+wire        redirect       = branch_taken && !branch_stall;   // taken branch/jump in EX
+wire        loop_cfg_valid = lp_setup && !branch_stall && !stall_read;
+wire        loop_jump, loop_active;
+wire [31:0] loop_target;
+hw_loop_unit u_hw_loop (
+    .clk(clk), .reset_n(reset),
+    .setup_valid(loop_cfg_valid), .setup_count(alu_operand1), .setup_end(reg_rdata2),
+    .setup_pc(pc),
+    .fetch_pc(fetch_pc), .fetch_advance(!stall_read), .branch_taken(redirect),
+    .loop_jump(loop_jump), .loop_target(loop_target), .loop_active(loop_active)
+);
+
+// PC update. Priority: a taken branch/jump in EX, then the loop jump, then PC + 4.
+// With no loop armed this is exactly the week-2 line.
+wire [31:0] seq_pc = loop_jump ? loop_target : fetch_pc + 4;
 always @(posedge clk or negedge reset) begin
     if (!reset)
         fetch_pc <= RESET;
     else if (!stall_read)
-        fetch_pc <= (branch_taken && !branch_stall) ? next_pc : fetch_pc + 4;
+        fetch_pc <= redirect ? next_pc : seq_pc;
 end
 
 wb wb_stage (
@@ -225,7 +246,7 @@ wb wb_stage (
 // treated as illegal: a program that uses it too early lights the exception
 // LED, so the mistake is visible, not a silent wrong answer. Each unit's
 // commit removes its name here.
-wire not_built_yet = rqrelu | relu | argmax | lp_setup;
+wire not_built_yet = rqrelu | relu | argmax;
 
 // Exception: an illegal / misaligned instruction that really executes (it is
 // in EX and not in the shadow of a taken branch). Sticky until reset.
