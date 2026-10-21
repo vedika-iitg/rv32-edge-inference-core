@@ -52,7 +52,8 @@ module execute
     output        wb_branch_nxt,
     output        wb_mem_to_reg,
     output [1:0]  wb_read_address,
-    output [2:0]  mem_alu_operation
+    output [2:0]  mem_alu_operation,
+    output        ex_busy             // week 3 (D1): EX needs one more cycle (rqrelu E1)
 );
 
 `include "opcode.vh"
@@ -141,16 +142,22 @@ always @(*) begin
     endcase
 end
 
+// Week 3 (D1): ex_busy = 1 while a 2-cycle instruction is in its FIRST EX
+// cycle. Then fetch, the IMEM output and ID/EX hold still (pipeline.v,
+// IF_ID.v, wb.v), and a bubble goes into EX/WB below, so nothing is written
+// or redirected twice. Only rqrelu needs it; Bhuvana's B9 drives it.
+assign ex_busy = 1'b0;
+
 ex_mem_wb_reg u_ex_mem_wb (
     .clk           (clk),
     .reset_n       (reset),
     .stall_n       (stall_read),
     .ex_result     (ex_result),
-    .mem_write     (mem_write && !branch_stall),
-    .alu_to_reg    (alu | lui | jal | jalr | mem_to_reg | csr_read | dot4),
+    .mem_write     (mem_write && !branch_stall && !ex_busy),
+    .alu_to_reg    ((alu | lui | jal | jalr | mem_to_reg | csr_read | dot4) && !ex_busy),
     .dest_reg_sel  (dest_reg_sel),
-    .branch_taken  (branch_taken),
-    .mem_to_reg    (mem_to_reg),
+    .branch_taken  (branch_taken && !ex_busy),
+    .mem_to_reg    (mem_to_reg && !ex_busy),
     .read_address  (dmem_raddr),
     .alu_operation (alu_op),
     .ex_mem_result        (wb_result),

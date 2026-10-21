@@ -25,6 +25,7 @@ module IF_ID
     input  [31:0]           inst_mem_read_data,
 
     input                   stall_read_i,
+    input                   ex_busy_i,      // week 3 (D1): hold ID/EX while EX is busy
     input  [31:0]           inst_fetch_pc,
     input  [31:0]           instruction_i,
 
@@ -122,7 +123,7 @@ end
 id_ex_reg u_id_ex (
     .clk            (clk),
     .reset_n        (reset),
-    .stall_n        (stall_read_i),
+    .stall_n        (stall_read_i || ex_busy_i),   // D1: the instruction waits in decode
     .immediate_i    (immediate),
     .immediate_sel_i((instruction_i[`OPCODE] == JALR) || (instruction_i[`OPCODE] == LOAD) ||
                      (instruction_i[`OPCODE] == ARITHI)),

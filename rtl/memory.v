@@ -18,8 +18,8 @@ module instr_mem #(
     parameter AW    = 12                     // log2(WORDS)
 ) (
     input  wire        clk,
-    input  wire        en,                   // read enable (BRAM ENA); 1 for now,
-                                             // week 3 uses it to hold the word while EX is busy
+    input  wire        en,                   // read enable (BRAM ENA): 0 holds the
+                                             // word while the core's EX is busy (week 3)
     input  wire [31:0] pc,
     output reg  [31:0] instr
 );

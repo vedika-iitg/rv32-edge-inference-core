@@ -38,16 +38,18 @@ module soc #(
     wire [31:0] d_raddr, d_waddr, d_wdata, d_rdata;
     wire [3:0]  d_wstrb;
     wire        d_re, d_we;
+    wire        imem_en;                          // week 3: 0 while the core's EX is busy
 
     pipe core (
         .clk(clk), .reset(reset_n), .stall(1'b0), .exception(exception), .pc_out(pc),
         .inst_mem_is_valid(1'b1), .inst_mem_read_data(imem_data), .inst_mem_address(imem_addr),
+        .inst_mem_en(imem_en),
         .dmem_read_data_temp(d_rdata), .dmem_write_valid(1'b1), .dmem_read_valid(1'b1),
         .dmem_read_ready(d_re), .dmem_read_address(d_raddr),
         .dmem_write_ready(d_we), .dmem_write_address(d_waddr),
         .dmem_write_data(d_wdata), .dmem_write_byte(d_wstrb));
 
-    instr_mem IMEM (.clk(clk), .en(1'b1), .pc(imem_addr), .instr(imem_data));
+    instr_mem IMEM (.clk(clk), .en(imem_en), .pc(imem_addr), .instr(imem_data));
 
     // ---------------- address decode ----------------
     wire r_dmem, r_uart, r_seg, r_bad;            // for the load in EX

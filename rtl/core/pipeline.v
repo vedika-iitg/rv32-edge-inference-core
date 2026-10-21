@@ -39,6 +39,7 @@ module pipe
     input               inst_mem_is_valid,
     input       [31: 0] inst_mem_read_data,
     output      [31: 0] inst_mem_address,
+    output              inst_mem_en,              // week 3 (D1): IMEM read enable
     input       [31: 0] dmem_read_data_temp,
     input               dmem_write_valid,
     input               dmem_read_valid,
@@ -64,6 +65,7 @@ module pipe
     wire               mem_to_reg;
     wire               illegal_inst;
     wire               dot4, rqrelu, relu, argmax, lp_setup, csr_read, ex_valid;   // week 3
+    wire               ex_busy;                   // week 3 (D1)
     wire       [31: 0] execute_immediate;
     wire               alu, lui, jal, jalr, branch;
     reg                stall_read;
@@ -107,11 +109,14 @@ assign dmem_write_ready   = wb_mem_write;
 assign dmem_write_data    = wb_write_data;
 assign dmem_write_byte    = wb_write_byte;
 assign dmem_read_data     = dmem_read_data_temp;
+// D1: while EX is busy the IMEM keeps its output word (BRAM enable low), so the
+// instruction waiting in decode is still there in the next cycle
+assign inst_mem_en        = !ex_busy;
 
 IF_ID IF_ID_stage (
     .clk(clk), .reset(reset), .stall(stall),
     .inst_mem_is_valid(inst_mem_is_valid), .inst_mem_read_data(inst_mem_read_data),
-    .stall_read_i(stall_read),
+    .stall_read_i(stall_read), .ex_busy_i(ex_busy),
     .inst_fetch_pc(inst_fetch_pc), .instruction_i(instruction),
     .wb_stall(wb_stall), .wb_alu_to_reg(wb_alu_to_reg), .wb_mem_to_reg(wb_mem_to_reg),
     .wb_dest_reg_sel(wb_dest_reg_sel), .wb_result(wb_result), .wb_read_data(wb_read_data),
@@ -169,7 +174,7 @@ end
 // in WB, one cycle earlier. A csrrs reads the counters in EX, so rdinstret
 // sees every instruction before it, and none after it.
 // ---------------------------------------------------------------------------
-wire        ex_retire = ex_valid && !stall_read && !branch_stall;
+wire        ex_retire = ex_valid && !stall_read && !branch_stall && !ex_busy;  // D1: count once
 wire [31:0] csr_rdata;
 wire        csr_valid;                 // always 1 for a decoded csr_read
 perf_counters u_perf (
@@ -195,7 +200,8 @@ execute execute (
     .wb_result(wb_result), .wb_mem_write(wb_mem_write), .wb_alu_to_reg(wb_alu_to_reg),
     .wb_dest_reg_sel(wb_dest_reg_sel), .wb_branch(wb_branch), .wb_branch_nxt(wb_branch_nxt),
     .wb_mem_to_reg(wb_mem_to_reg), .wb_read_address(wb_read_address),
-    .mem_alu_operation(wb_alu_operation)
+    .mem_alu_operation(wb_alu_operation),
+    .ex_busy(ex_busy)
 );
 
 // ---------------------------------------------------------------------------
@@ -213,7 +219,7 @@ hw_loop_unit u_hw_loop (
     .clk(clk), .reset_n(reset),
     .setup_valid(loop_cfg_valid), .setup_count(alu_operand1), .setup_end(reg_rdata2),
     .setup_pc(pc),
-    .fetch_pc(fetch_pc), .fetch_advance(!stall_read), .branch_taken(redirect),
+    .fetch_pc(fetch_pc), .fetch_advance(!stall_read && !ex_busy), .branch_taken(redirect),
     .loop_jump(loop_jump), .loop_target(loop_target), .loop_active(loop_active)
 );
 
@@ -223,13 +229,13 @@ wire [31:0] seq_pc = loop_jump ? loop_target : fetch_pc + 4;
 always @(posedge clk or negedge reset) begin
     if (!reset)
         fetch_pc <= RESET;
-    else if (!stall_read)
+    else if (!stall_read && !ex_busy)                       // D1: hold while EX is busy
         fetch_pc <= redirect ? next_pc : seq_pc;
 end
 
 wb wb_stage (
     .clk(clk), .reset(reset),
-    .stall_read_i(stall_read), .fetch_pc_i(fetch_pc),
+    .stall_read_i(stall_read), .ex_busy_i(ex_busy), .fetch_pc_i(fetch_pc),
     .wb_branch_i(wb_branch), .wb_mem_to_reg_i(wb_mem_to_reg),
     .mem_write_i(mem_write), .write_address_i(write_address),
     .alu_operand2_i(alu_operand2), .alu_operation_i(alu_operation),

@@ -14,6 +14,7 @@ module wb
     input reset,
 
     input        stall_read_i,
+    input        ex_busy_i,          // week 3 (D1): hold the fetch PC while EX is busy
     input [31:0] fetch_pc_i,
 
     input        wb_branch_i,
@@ -70,7 +71,7 @@ assign wb_stall_o = wb_stall_first_o || wb_stall_second_o;
 always @(posedge clk or negedge reset) begin
     if (!reset)
         inst_fetch_pc_o <= RESET; // reset to instruction fetch program counter
-    else if (!stall_read_i)
+    else if (!stall_read_i && !ex_busy_i)
         inst_fetch_pc_o <= fetch_pc_i; // fetch the next instruction
 end
 
