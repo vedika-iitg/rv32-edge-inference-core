@@ -74,3 +74,18 @@ a taken branch on the same cycle as the loop jump; re-arming a second loop after
 
 The draft body (11 Oct) fails 4 of these 9 cases: both stall cases, the branch case and the re-arm case.
 
+## In the core (week 3, rtl/core/pipeline.v + sw/tests/hwloop_test.c)
+
+| Case | Result |
+|---|---|
+| N = 10, 1, 0 (runs once), 1000; 3-instruction body | correct sums and counts |
+| taken branch inside the body to the last body instruction | branch wins, 10 iterations |
+| second loop right after the first | re-arms |
+| lw, lw, addi, addi, dot4 body over 16 words | same sum as the C loop |
+| 100 iterations of a 3-instruction body | 302 cycles (3 per iteration + lp.setup + the rdcycle) |
+| the same body closed with addi + bne | 599 cycles (4 instructions + 2 flushed per taken bne) |
+
+matvec 16x64: 2,170 cycles with dot4 in a bne loop, 1,468 with the hardware loop.
+Count 0 is treated as 1 (the body is already being fetched when lp.setup executes).
+
+
