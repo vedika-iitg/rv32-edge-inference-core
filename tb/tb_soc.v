@@ -6,6 +6,9 @@
 //   - decodes every byte the program sends on uart_tx and prints it
 //   - optionally types the bytes in RX_TEXT into uart_rx (after the program
 //     has printed its first line), one byte at a time
+//   - week 3 (Yukta): then optionally sends a binary file, +RXHEX=file.hex
+//     (one byte per line, at most 4096), e.g. an MNIST image made by
+//     tools/send_image.py --write-hex
 //   - at the end prints the 7-segment VALUE register and a PASS/FAIL line:
 //     PASS if the program printed EXPECT and no exception / bus error happened
 //
@@ -16,6 +19,7 @@
 //       rtl/seven_seg_peripheral.v rtl/core/pipeline.v rtl/core/IF_ID.v \
 //       rtl/core/execute.v rtl/core/wb.v
 //   vvp tb_soc +EXPECT=hello +RX=AB
+//   vvp tb_soc +EXPECT=RESULT +RX=i +RXHEX=image.hex
 // =============================================================================
 module tb_soc;
     localparam CPB = 16;                        // fast UART for simulation only
@@ -73,6 +77,9 @@ module tb_soc;
     endfunction
 
     reg [8*64-1:0] expect_s, rx_s;
+    reg [8*256-1:0] rxhex_name;
+    reg [7:0] rxfile [0:4095];
+    integer rxfile_len, fd;
     integer cyc = 0;                            // cycles since reset (until EXPECT appeared)
     always @(posedge clk) if (reset_n) cyc = cyc + 1;
     integer exp_len, rx_len, i, max_cycles;
@@ -80,6 +87,15 @@ module tb_soc;
         if (!$value$plusargs("EXPECT=%s", expect_s)) expect_s = "hello";
         if (!$value$plusargs("RX=%s", rx_s)) rx_s = 0;
         if (!$value$plusargs("CYCLES=%d", max_cycles)) max_cycles = 3000000;
+        rxfile_len = 0;
+        if ($value$plusargs("RXHEX=%s", rxhex_name)) begin
+            fd = $fopen(rxhex_name, "r");
+            if (fd == 0) begin $display("FAIL: cannot open %0s", rxhex_name); $finish; end
+            while (rxfile_len < 4096 && $fscanf(fd, "%h", rxfile[rxfile_len]) == 1)
+                rxfile_len = rxfile_len + 1;
+            $fclose(fd);
+            $display("RXHEX: %0d bytes to send", rxfile_len);
+        end
         exp_len = 0; while (exp_len < 64 && (expect_s >> (8*exp_len)) != 0) exp_len = exp_len + 1;
         rx_len  = 0; while (rx_len  < 64 && (rx_s     >> (8*rx_len))  != 0) rx_len  = rx_len  + 1;
 
@@ -87,9 +103,10 @@ module tb_soc;
         repeat (3) @(posedge clk); reset_n = 1;
 
         // if there is text to type, wait for the program's first line first
-        if (rx_len > 0) begin
+        if (rx_len > 0 || rxfile_len > 0) begin
             wait (nrx > 0 && got[7:0] == 8'h0A);
             for (i = rx_len - 1; i >= 0; i = i - 1) send_byte(rx_s >> (8*i));
+            for (i = 0; i < rxfile_len; i = i + 1) send_byte(rxfile[i]);
         end
         // then wait until EXPECT has been received (the watchdog ends a hang)
         while (!contains(got, expect_s, exp_len)) repeat (100) @(posedge clk);
