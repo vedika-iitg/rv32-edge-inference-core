@@ -4,7 +4,8 @@
 // operand mux, ALU, branch compare and next PC, the EX/WB pipeline register.
 // Branches and jumps resolve HERE, so a taken one costs 2 flushed slots
 // (branch_stall = wb_branch || wb_branch_nxt squashes the next two instructions).
-// Week 3 adds dot4 / rqrelu here (Vedika, Bhuvana).
+// Week 3: the NeuroRV results join the result mux here: counter reads (H2),
+// dot4 (V1), rqrelu / relu / argmax (B9).
 // =============================================================================
 module execute
 #(
@@ -31,6 +32,8 @@ module execute
     input  [4:0]  dest_reg_sel,
     input  [2:0]  alu_op,
     input  [1:0]  dmem_raddr,
+    input         csr_read,           // week 3: csrrs rd, cycle/instret/hpm3, x0
+    input  [31:0] csr_rdata,          //   counter value from perf_counters
     input         wb_branch_i,
     input         wb_branch_nxt_i,
     output [31:0] alu_operand1,
@@ -107,6 +110,7 @@ always @(*) begin
         mem_write: ex_result = alu_operand2;
         jal, jalr: ex_result = pc + 4;
         lui:       ex_result = execute_imm;
+        csr_read:  ex_result = csr_rdata;
         alu: begin
             case (alu_op)
                 ADD : ex_result = arithsubtype ? alu_operand1 - alu_operand2
@@ -132,7 +136,7 @@ ex_mem_wb_reg u_ex_mem_wb (
     .stall_n       (stall_read),
     .ex_result     (ex_result),
     .mem_write     (mem_write && !branch_stall),
-    .alu_to_reg    (alu | lui | jal | jalr | mem_to_reg),
+    .alu_to_reg    (alu | lui | jal | jalr | mem_to_reg | csr_read),
     .dest_reg_sel  (dest_reg_sel),
     .branch_taken  (branch_taken),
     .mem_to_reg    (mem_to_reg),

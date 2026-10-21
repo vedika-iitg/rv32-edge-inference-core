@@ -110,6 +110,11 @@ always @(*) begin
         LUI   : immediate = {instruction_i[31:12], 12'h0};
         JAL   : immediate = {{11{instruction_i[31]}}, instruction_i[31], instruction_i[19:12],
                              instruction_i[20], instruction_i[30:21], 1'b0};
+        // week 3 (H2): csrrs carries its CSR number to EX in the immediate
+        7'b1110011: begin
+                    immediate    = {20'h0, instruction_i[31:20]};
+                    illegal_inst = nv_illegal;
+                end
         default: illegal_inst = is_nv_opcode ? nv_illegal : 1'b1;
     endcase
 end

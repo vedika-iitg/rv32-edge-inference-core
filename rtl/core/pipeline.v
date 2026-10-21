@@ -162,8 +162,26 @@ always @(posedge clk or negedge reset) begin
     else        stall_read <= stall;
 end
 
+// ---------------------------------------------------------------------------
+// Week 3 (H2): performance counters. An instruction "retires" when it is in EX,
+// is a real instruction (not a reset bubble), the pipeline is not stalled and
+// it is not squashed by a taken branch. From EX nothing can stop it any more
+// (this core has no traps), so counting here gives the same totals as counting
+// in WB, one cycle earlier. A csrrs reads the counters in EX, so rdinstret
+// sees every instruction before it, and none after it.
+// ---------------------------------------------------------------------------
+wire        ex_retire = ex_valid && !stall_read && !branch_stall;
+wire [31:0] csr_rdata;
+wire        csr_valid;                 // always 1 for a decoded csr_read
+perf_counters u_perf (
+    .clk(clk), .reset_n(reset),
+    .retire(ex_retire), .retire_dot4(dot4),
+    .csr_addr(execute_immediate[11:0]), .csr_rdata(csr_rdata), .csr_valid(csr_valid)
+);
+
 execute execute (
     .clk(clk), .reset(reset),
+    .csr_read(csr_read), .csr_rdata(csr_rdata),
     .reg_rdata1(reg_rdata1), .reg_rdata2(reg_rdata2),
     .execute_imm(execute_immediate), .pc(pc), .fetch_pc(fetch_pc),
     .immediate_sel(immediate_sel), .mem_write(mem_write), .jal(jal), .jalr(jalr),
@@ -207,7 +225,7 @@ wb wb_stage (
 // treated as illegal: a program that uses it too early lights the exception
 // LED, so the mistake is visible, not a silent wrong answer. Each unit's
 // commit removes its name here.
-wire not_built_yet = dot4 | rqrelu | relu | argmax | lp_setup | csr_read;
+wire not_built_yet = dot4 | rqrelu | relu | argmax | lp_setup;
 
 // Exception: an illegal / misaligned instruction that really executes (it is
 // in EX and not in the shadow of a taken branch). Sticky until reset.
