@@ -16,6 +16,8 @@ module execute
     input reset,
     input  [31:0] reg_rdata1,
     input  [31:0] reg_rdata2,
+    input  [31:0] reg_rdata3,         // week 3: old rd (third read port), dot4 accumulator
+    input         dot4,               // week 3: dot4 rd, rs1, rs2 in EX
     input  [31:0] execute_imm,
     input  [31:0] pc,
     input  [31:0] fetch_pc,
@@ -72,6 +74,14 @@ assign ex_result_subu = {1'b0, alu_operand1} - {1'b0, alu_operand2};
 // sw/tests/memtest.c (gcc sign-extends a char with slli + srai).
 wire signed [31:0] ex_result_sra = $signed(alu_operand1) >>> alu_operand2[4:0];
 
+// Week 3 (V1): DOT4, rd = rd + 4 signed int8 products (rtl/dot4_unit.v).
+// One EX cycle, no stall: the 4 multiplies run in parallel on DSP48 slices.
+// a = rs1 (alu_operand1), b = rs2 (alu_operand2: custom instructions never
+// select the immediate), acc = old rd from the third read port, so a chain of
+// dot4 into the same rd gets each new sum through the WB bypass.
+wire [31:0] dot4_result;
+dot4_unit u_dot4 (.a(alu_operand1), .b(alu_operand2), .acc(reg_rdata3), .result(dot4_result));
+
 assign write_address = alu_operand1 + execute_imm;
 assign branch_stall  = wb_branch_nxt_i || wb_branch_i;
 
@@ -111,6 +121,7 @@ always @(*) begin
         jal, jalr: ex_result = pc + 4;
         lui:       ex_result = execute_imm;
         csr_read:  ex_result = csr_rdata;
+        dot4:      ex_result = dot4_result;
         alu: begin
             case (alu_op)
                 ADD : ex_result = arithsubtype ? alu_operand1 - alu_operand2
@@ -136,7 +147,7 @@ ex_mem_wb_reg u_ex_mem_wb (
     .stall_n       (stall_read),
     .ex_result     (ex_result),
     .mem_write     (mem_write && !branch_stall),
-    .alu_to_reg    (alu | lui | jal | jalr | mem_to_reg | csr_read),
+    .alu_to_reg    (alu | lui | jal | jalr | mem_to_reg | csr_read | dot4),
     .dest_reg_sel  (dest_reg_sel),
     .branch_taken  (branch_taken),
     .mem_to_reg    (mem_to_reg),

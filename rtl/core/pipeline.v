@@ -10,8 +10,7 @@
 // Week 2 changes (Vedika):
 //   1. third register read port (reg_rdata3), addressed by the rd field in
 //      ID/EX, with the same WB bypass as ports 1 and 2. dot4 and argmax read
-//      the OLD value of rd (docs/isa.md), so they need it. Nothing uses it
-//      until week 3, so synthesis removes it for now.
+//      the OLD value of rd (docs/isa.md), so they need it.
 //   2. dmem_read_ready is gated with !branch_stall, so a load in the shadow
 //      of a taken branch never reaches memory. Needed because reading UART
 //      RXDATA has a side effect (it pops the received byte).
@@ -142,7 +141,7 @@ assign reg_rdata1 = (src1_select == 5'd0) ? 32'h0 :
                     (wb_fwd_ok && wb_dest_reg_sel == src1_select) ? wb_value : regs[src1_select];
 assign reg_rdata2 = (src2_select == 5'd0) ? 32'h0 :
                     (wb_fwd_ok && wb_dest_reg_sel == src2_select) ? wb_value : regs[src2_select];
-// third read port, addressed by rd (for dot4 / argmax in week 3)
+// third read port, addressed by rd: the old rd for dot4 (V1) and argmax (B9)
 assign reg_rdata3 = (dest_reg_sel == 5'd0) ? 32'h0 :
                     (wb_fwd_ok && wb_dest_reg_sel == dest_reg_sel) ? wb_value : regs[dest_reg_sel];
 
@@ -183,6 +182,7 @@ execute execute (
     .clk(clk), .reset(reset),
     .csr_read(csr_read), .csr_rdata(csr_rdata),
     .reg_rdata1(reg_rdata1), .reg_rdata2(reg_rdata2),
+    .reg_rdata3(reg_rdata3), .dot4(dot4),
     .execute_imm(execute_immediate), .pc(pc), .fetch_pc(fetch_pc),
     .immediate_sel(immediate_sel), .mem_write(mem_write), .jal(jal), .jalr(jalr),
     .lui(lui), .alu(alu), .branch(branch), .arithsubtype(arithsubtype),
@@ -225,7 +225,7 @@ wb wb_stage (
 // treated as illegal: a program that uses it too early lights the exception
 // LED, so the mistake is visible, not a silent wrong answer. Each unit's
 // commit removes its name here.
-wire not_built_yet = dot4 | rqrelu | relu | argmax | lp_setup;
+wire not_built_yet = rqrelu | relu | argmax | lp_setup;
 
 // Exception: an illegal / misaligned instruction that really executes (it is
 // in EX and not in the shadow of a taken branch). Sticky until reset.
