@@ -188,6 +188,7 @@ execute execute (
     .csr_read(csr_read), .csr_rdata(csr_rdata),
     .reg_rdata1(reg_rdata1), .reg_rdata2(reg_rdata2),
     .reg_rdata3(reg_rdata3), .dot4(dot4),
+    .rqrelu(rqrelu), .relu(relu), .argmax(argmax),
     .execute_imm(execute_immediate), .pc(pc), .fetch_pc(fetch_pc),
     .immediate_sel(immediate_sel), .mem_write(mem_write), .jal(jal), .jalr(jalr),
     .lui(lui), .alu(alu), .branch(branch), .arithsubtype(arithsubtype),
@@ -248,19 +249,13 @@ wb wb_stage (
     .wb_stall_first_o(wb_stall_first), .wb_stall_second_o(wb_stall_second)
 );
 
-// Week 3: a NeuroRV instruction whose unit is not wired into the core yet is
-// treated as illegal: a program that uses it too early lights the exception
-// LED, so the mistake is visible, not a silent wrong answer. Each unit's
-// commit removes its name here.
-wire not_built_yet = rqrelu | relu | argmax;
-
 // Exception: an illegal / misaligned instruction that really executes (it is
 // in EX and not in the shadow of a taken branch). Sticky until reset.
 reg exception_r;
 always @(posedge clk or negedge reset) begin
     if (!reset)
         exception_r <= 1'b0;
-    else if (!stall_read && (illegal_inst || not_built_yet) && !branch_stall)
+    else if (!stall_read && illegal_inst && !branch_stall)
         exception_r <= 1'b1;
 end
 assign exception = exception_r;

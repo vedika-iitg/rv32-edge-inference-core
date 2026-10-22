@@ -18,6 +18,9 @@ module execute
     input  [31:0] reg_rdata2,
     input  [31:0] reg_rdata3,         // week 3: old rd (third read port), dot4 accumulator
     input         dot4,               // week 3: dot4 rd, rs1, rs2 in EX
+    input         rqrelu,             // week 3 (B9): rqrelu rd, rs1, rs2 (2 EX cycles)
+    input         relu,               //              relu rd, rs1
+    input         argmax,             //              argmax rd, rs1, rs2 (uses old rd)
     input  [31:0] execute_imm,
     input  [31:0] pc,
     input  [31:0] fetch_pc,
@@ -83,6 +86,8 @@ wire signed [31:0] ex_result_sra = $signed(alu_operand1) >>> alu_operand2[4:0];
 wire [31:0] dot4_result;
 dot4_unit u_dot4 (.a(alu_operand1), .b(alu_operand2), .acc(reg_rdata3), .result(dot4_result));
 
+wire [31:0] rq_result, relu_result, argmax_result;
+
 assign write_address = alu_operand1 + execute_imm;
 assign branch_stall  = wb_branch_nxt_i || wb_branch_i;
 
@@ -123,6 +128,9 @@ always @(*) begin
         lui:       ex_result = execute_imm;
         csr_read:  ex_result = csr_rdata;
         dot4:      ex_result = dot4_result;
+        rqrelu:    ex_result = rq_result;         // valid in E2
+        relu:      ex_result = relu_result;
+        argmax:    ex_result = argmax_result;
         alu: begin
             case (alu_op)
                 ADD : ex_result = arithsubtype ? alu_operand1 - alu_operand2
@@ -145,8 +153,25 @@ end
 // Week 3 (D1): ex_busy = 1 while a 2-cycle instruction is in its FIRST EX
 // cycle. Then fetch, the IMEM output and ID/EX hold still (pipeline.v,
 // IF_ID.v, wb.v), and a bubble goes into EX/WB below, so nothing is written
-// or redirected twice. Only rqrelu needs it; Bhuvana's B9 drives it.
-assign ex_busy = 1'b0;
+// or redirected twice. Only rqrelu needs it.
+//
+// Week 3 (B9): rqrelu takes 2 EX cycles (rtl/requant_relu.v):
+//   E1  rq_phase = 0, ex_busy = 1: the 32 x 16 product is captured at the edge
+//   E2  rq_phase = 1, ex_busy = 0: shift + clamp, the result goes to EX/WB
+// An rqrelu in the shadow of a taken branch is squashed, so it never stalls.
+reg rq_phase;
+assign ex_busy = rqrelu && !rq_phase && !branch_stall;
+always @(posedge clk or negedge reset) begin
+    if (!reset)           rq_phase <= 1'b0;
+    else if (!stall_read) rq_phase <= ex_busy;
+end
+
+requant_relu u_rq   (.clk(clk), .start(ex_busy), .acc(alu_operand1), .mult(alu_operand2),
+                     .result(rq_result));
+relu_unit    u_relu (.x(alu_operand1), .y(relu_result));
+// argmax: cur = old rd (third read port), score = rs1, index = rs2
+argmax_unit  u_am   (.cur(reg_rdata3), .score(alu_operand1), .idx(alu_operand2),
+                     .next(argmax_result));
 
 ex_mem_wb_reg u_ex_mem_wb (
     .clk           (clk),
@@ -154,7 +179,8 @@ ex_mem_wb_reg u_ex_mem_wb (
     .stall_n       (stall_read),
     .ex_result     (ex_result),
     .mem_write     (mem_write && !branch_stall && !ex_busy),
-    .alu_to_reg    ((alu | lui | jal | jalr | mem_to_reg | csr_read | dot4) && !ex_busy),
+    .alu_to_reg    ((alu | lui | jal | jalr | mem_to_reg | csr_read | dot4 |
+                       rqrelu | relu | argmax) && !ex_busy),
     .dest_reg_sel  (dest_reg_sel),
     .branch_taken  (branch_taken && !ex_busy),
     .mem_to_reg    (mem_to_reg && !ex_busy),
