@@ -31,6 +31,28 @@ BUILD := build
 all:
 	@echo "usage: make <program>   (tests/<program>.c)"
 
+# week 3: `make menu` = every board test in one image (tests/menu.c), so the
+# board needs one bitstream instead of one per program. Each test is compiled
+# with -Dmain=<name>_main and linked next to menu.c. Tests not committed yet
+# are left out (menu.c says "not in this build" for them).
+MENU_ALL := counters_test dot4_test hwloop_test nn_ops_test \
+            matvec_dot4 fir_fast image_echo mnist
+MENU := $(foreach p,$(MENU_ALL),$(if $(wildcard tests/$(p).c),$(p)))
+
+menu: tests/menu.c $(MENU:%=tests/%.c) crt0.S link.ld $(wildcard include/*.h)
+	mkdir -p $(BUILD)/$@
+	for p in $(MENU); do \
+	  $(CC) $(CFLAGS) -Dmain=$${p}_main -c tests/$$p.c -o $(BUILD)/$@/$$p.o || exit 1; done
+	$(CC) $(CFLAGS) $(LDFLAGS) -Wl,-Map=$(BUILD)/$@/$@.map crt0.S tests/menu.c \
+	    $(MENU:%=$(BUILD)/$@/%.o) $(LIBGCC) -o $(BUILD)/$@/$@.elf
+	$(OBJDUMP) -d -M no-aliases $(BUILD)/$@/$@.elf > $(BUILD)/$@/$@.dis
+	@if grep -q 'auipc' $(BUILD)/$@/$@.dis; then \
+	  echo "ERROR: $@ uses AUIPC, which the core does not implement"; exit 1; fi
+	$(OBJCOPY) -O binary -j .text $(BUILD)/$@/$@.elf $(BUILD)/$@/imem.bin
+	$(OBJCOPY) -O binary -j .rodata -j .data $(BUILD)/$@/$@.elf $(BUILD)/$@/dmem.bin
+	$(PYTHON) bin2hex.py $(BUILD)/$@/imem.bin $(BUILD)/$@/imem.hex $(IMEM_WORDS)
+	$(PYTHON) bin2hex.py $(BUILD)/$@/dmem.bin $(BUILD)/$@/dmem.hex $(DMEM_WORDS)
+
 %: tests/%.c crt0.S link.ld $(wildcard include/*.h)
 	mkdir -p $(BUILD)/$@
 	$(CC) $(CFLAGS) $(LDFLAGS) -Wl,-Map=$(BUILD)/$@/$@.map crt0.S $< $(LIBGCC) -o $(BUILD)/$@/$@.elf
@@ -46,4 +68,4 @@ all:
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all clean
+.PHONY: all clean menu
