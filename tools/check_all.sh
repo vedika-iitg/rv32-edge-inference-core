@@ -1,5 +1,5 @@
 #!/bin/sh
-# check_all.sh - the week 2 "done" check. Run from the repo root:
+# check_all.sh - the "done" check (week 2 + week 3). Run from the repo root:
 #     sh tools/check_all.sh
 # Milestone 3 = every unit testbench prints PASS.
 # Milestone 4 (simulation half) = the C programs print the right answer on the
@@ -29,3 +29,30 @@ pass "$(sh tools/run_soc.sh rv32i_test 'RV32I OK' | grep -E 'PASS|FAIL')"
 pass "$(sh tools/run_soc.sh memtest 'KB)' | grep -E 'PASS|FAIL')"
 pass "$(sh tools/run_soc.sh matvec "$(python3 tools/matvec_ref.py)" | grep -E 'PASS|FAIL')"
 pass "$(sh tools/run_soc.sh fir "$(python3 tools/fir_ref.py)" | grep -E 'PASS|FAIL')"
+
+# ---------------------------------------------------------------------------
+# Week 3 (M5, M6): the NeuroRV instructions INSIDE the core, tested from C.
+# Each check is skipped until the commit that wires its unit is on main.
+wired() { grep -q "$2" "$1" 2>/dev/null || { echo "  SKIP: $3 not wired into the core yet"; return 1; }; }
+echo "== Week 3: custom instructions in the core (C tests on the full system)"
+have sw/tests/counters_test.c && wired rtl/core/pipeline.v perf_counters "counters (H2)" &&
+  pass "$(sh tools/run_soc.sh counters_test 'COUNTERS OK' | grep -E '^(PASS|FAIL)(:|$)')"
+have sw/tests/dot4_test.c && wired rtl/core/execute.v dot4_unit "DOT4 (V1)" &&
+  pass "$(sh tools/run_soc.sh dot4_test 'DOT4 OK' | grep -E '^(PASS|FAIL)(:|$)')"
+have sw/tests/hwloop_test.c && wired rtl/core/pipeline.v hw_loop_unit "hardware loop (Y1)" &&
+  pass "$(sh tools/run_soc.sh hwloop_test 'HWLOOP OK' | grep -E '^(PASS|FAIL)(:|$)')"
+have sw/tests/nn_ops_test.c && wired rtl/core/execute.v requant_relu "rqrelu/relu/argmax (B9)" &&
+  pass "$(sh tools/run_soc.sh nn_ops_test 'NN_OPS OK' | grep -E '^(PASS|FAIL)(:|$)')"
+have sw/tests/insn_check.c && wired rtl/core/execute.v requant_relu "rqrelu/relu/argmax (B9)" &&
+  pass "$(sh tools/run_soc.sh insn_check 'SELFTEST OK' | grep -E '^(PASS|FAIL)(:|$)')"
+echo "== Week 3: workloads, plain vs custom instructions (same answer, fewer cycles)"
+have sw/tests/matvec_dot4.c && wired rtl/core/pipeline.v hw_loop_unit "hardware loop (Y1)" &&
+  pass "$(sh tools/run_soc.sh matvec_dot4 "$(python3 tools/matvec_ref.py)" | grep -E '^(PASS|FAIL)(:|$)')"
+have sw/tests/fir_fast.c && wired rtl/core/pipeline.v hw_loop_unit "hardware loop (Y1)" &&
+  pass "$(sh tools/run_soc.sh fir_fast "$(python3 tools/fir_ref.py)" | grep -E '^(PASS|FAIL)(:|$)')"
+have sw/tests/image_echo.c tests/vectors/mnist_test0.hex &&
+  pass "$(sh tools/run_soc.sh image_echo 'nonzero_words=45/196' i tests/vectors/mnist_test0.hex | grep -E '^(PASS|FAIL)(:|$)')"
+have sw/tests/mnist.c sw/include/mnist_model.h sw/include/mnist_images.h && wired rtl/core/execute.v dot4_unit "DOT4 (V1)" &&
+  pass "$(sh tools/run_soc.sh mnist 'MNIST OK' d | grep -E '^(PASS|FAIL)(:|$)')"
+echo "(not run here: the plain MNIST path, 3.9M cycles, about 3 minutes:"
+echo "  CYCLES=6000000 sh tools/run_soc.sh mnist RESULT i tests/vectors/mnist_test0.hex)"
