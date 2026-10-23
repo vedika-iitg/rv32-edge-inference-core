@@ -1,0 +1,169 @@
+<!doctype html>
+<!--
+  NeuroRV Studio - the laptop side of the mini demo. Draw a digit (or hold
+  one up to the webcam), the FPGA classifies it four ways, and this page shows
+  what came back over the UART: the digit, all 10 scores, the 32 hidden
+  neurons, and the cycle counts read from our own counters.
+  Open with Chrome or Edge (Web Serial): see demo/README.md.
+  Mini demo, Vedika (page + dashboard.js).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroRV Studio</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3; --dim: #8b949e;
+    --plain: #8b949e; --dot4: #58a6ff; --loop: #bc8cff; --sparse: #3fb950;
+    --good: #3fb950; --bad: #f85149; --warn: #d29922; --accent: #f0883e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+           padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0 12px 0 0; }
+  header .sub { color: var(--dim); font-size: 13px; flex: 1; min-width: 200px; }
+  .badge { padding: 3px 10px; border-radius: 12px; font-weight: 600; font-size: 12px; }
+  .badge.off { background: #30363d; } .badge.live { background: #1f6f3a; } .badge.practice { background: #7a4e05; }
+  button { background: #21262d; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+           padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--dim); }
+  button.primary { background: #238636; border-color: #2ea043; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=number] { width: 56px; background: #0d1117; color: var(--text); border: 1px solid var(--line);
+                       border-radius: 4px; padding: 3px; }
+  main { display: grid; grid-template-columns: 340px 1fr 1.25fr; gap: 12px; padding: 12px 16px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 720px)  { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 10px; }
+  .wide { grid-column: 1 / -1; }
+  #pad { width: 100%; max-width: 316px; aspect-ratio: 1; display: block; border-radius: 6px;
+         border: 1px solid var(--line); touch-action: none; cursor: crosshair; background: #000; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; }
+  #video { width: 100%; max-width: 316px; border-radius: 6px; display: none; }
+  .camwrap { position: relative; max-width: 316px; }
+  .camwrap .box { position: absolute; border: 2px dashed var(--accent); left: 20%; top: 20%; width: 60%; height: 60%;
+                  display: none; pointer-events: none; }
+  #seen { width: 168px; height: 168px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; }
+  .note { color: var(--dim); font-size: 12px; }
+  .answer { display: flex; gap: 16px; align-items: center; }
+  #digit { font-size: 120px; font-weight: 700; line-height: 1; width: 100px; text-align: center; }
+  #verdict { font-size: 13px; }
+  .ok { color: var(--good); } .badtext { color: var(--bad); } .warntext { color: var(--warn); }
+  .scores { display: grid; grid-template-columns: 16px 1fr 64px; gap: 3px 8px; align-items: center; margin-top: 10px; }
+  .scores .bar { height: 14px; position: relative; background: #0d1117; border-radius: 3px; overflow: hidden; }
+  .scores .bar i { position: absolute; top: 0; bottom: 0; background: var(--dot4); }
+  .scores .bar i.win { background: var(--good); }
+  .scores .bar b { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .scores span { text-align: right; font-size: 12px; }
+  #hidden { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 6px; }
+  #hidden div { aspect-ratio: 1; border-radius: 3px; font-size: 10px; display: flex; align-items: center;
+                justify-content: center; color: #0008; }
+  .lane { display: grid; grid-template-columns: 96px 1fr 215px; gap: 8px; align-items: center; margin: 10px 0; }
+  .lane .name { font-weight: 600; } .lane .what { color: var(--dim); font-size: 11px; display: block; font-weight: 400; }
+  .track { height: 26px; background: #0d1117; border-radius: 4px; position: relative; overflow: hidden; }
+  .track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; }
+  .lane .num { font-size: 12px; text-align: right; }
+  .lane .num b { font-size: 15px; }
+  .speed { font-size: 22px; font-weight: 700; color: var(--good); }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; margin-top: 8px; }
+  th, td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  #grid { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin-top: 8px; }
+  #grid canvas { width: 100%; aspect-ratio: 1; border-radius: 2px; border: 2px solid #0d1117; image-rendering: pixelated; }
+  #grid canvas.good { border-color: var(--good); } #grid canvas.wrong { border-color: var(--warn); }
+  #grid canvas.bad { border-color: var(--bad); }
+  .stats { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 6px; }
+  .stats div b { display: block; font-size: 22px; }
+  .stats div { color: var(--dim); font-size: 12px; } .stats div b { color: var(--text); }
+  #log { height: 150px; overflow: auto; background: #010409; border-radius: 6px; padding: 6px 8px; font-size: 12px;
+         white-space: pre-wrap; margin: 0; }
+  #log .tx { color: var(--dot4); } #log .err { color: var(--bad); } #log .info { color: var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>NeuroRV Studio</h1>
+  <span class="sub">Handwritten digits on our own RISC-V core (Nexys A7). Group 05.</span>
+  <span id="mode" class="badge off">NOT CONNECTED</span>
+  <button id="connect" class="primary">Connect FPGA</button>
+  <button id="practice">Practice mode</button>
+  <label class="note">clock <input id="mhz" type="number" value="50" min="1" max="200"> MHz</label>
+</header>
+
+<main>
+  <section>
+    <h2>1 · Input</h2>
+    <canvas id="pad" width="280" height="280"></canvas>
+    <div class="camwrap"><video id="video" muted playsinline></video><div class="box" id="camBox"></div></div>
+    <div class="row">
+      <button id="send" class="primary" disabled>Send to FPGA</button>
+      <button id="clear">Clear</button>
+      <button id="sample">MNIST sample</button>
+      <button id="cam">Camera</button>
+      <button id="snap" style="display:none">Capture</button>
+    </div>
+    <label class="note"><input id="auto" type="checkbox" checked> send when I lift the pen</label>
+    <h2 style="margin-top:12px">What the FPGA receives</h2>
+    <div class="row" style="align-items:flex-start">
+      <canvas id="seen" width="28" height="28"></canvas>
+      <div class="note" id="seenNote">28 × 28 pixels = 196 words of 4 pixels.<br>
+        Green outline: words with ink, computed.<br>Others are all zero and skipped by the zero-skip engine.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2 · Answer</h2>
+    <div class="answer">
+      <div id="digit" class="mono">–</div>
+      <div id="verdict" class="note">Draw a digit and send it.</div>
+    </div>
+    <div class="scores mono" id="scores"></div>
+    <h2 style="margin-top:14px">32 hidden neurons (after rqrelu, 0 to 127)</h2>
+    <div id="hidden" class="mono"></div>
+  </section>
+
+  <section>
+    <h2>3 · The same image, four engines (cycles from our counters)</h2>
+    <div id="lanes"></div>
+    <div class="row"><span class="note" id="raceNote">Bars grow at the same number of cycles per second.</span></div>
+    <table class="mono" id="ctr">
+      <thead><tr><th>engine</th><th>cycles</th><th>instructions</th><th>dot4 ops</th><th>CPI</th><th>MACs / cycle</th><th>time</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="wide">
+    <h2>4 · Stress test: MNIST test images through the board, checked against Python</h2>
+    <div class="row">
+      <button id="stress" disabled>Run 100 test images</button>
+      <button id="stop" disabled>Stop</button>
+      <span class="note">Each image: laptop → UART → zero-skip engine → UART → laptop. Every answer is compared with the Python golden model.</span>
+    </div>
+    <div class="stats mono">
+      <div><b id="sDone">0</b>images</div>
+      <div><b id="sMatch">–</b>board = Python</div>
+      <div><b id="sAcc">–</b>correct vs label</div>
+      <div><b id="sCyc">–</b>avg cycles (zero-skip)</div>
+      <div><b id="sRate">–</b>images / s (UART-bound)</div>
+    </div>
+    <div id="grid"></div>
+  </section>
+
+  <section class="wide">
+    <h2>UART terminal (115200 8N1)</h2>
+    <pre id="log" class="mono"></pre>
+  </section>
+</main>
+
+<script src="data.js"></script>
+<script src="model.js"></script>
+<script src="board.js"></script>
+<script src="input.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>
