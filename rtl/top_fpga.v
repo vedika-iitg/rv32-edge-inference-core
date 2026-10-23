@@ -7,7 +7,11 @@
 //   7-segment               whatever the program writes to 0xA000_0000
 //   LED[15]                 exception (illegal instruction / misaligned fetch)
 //   LED[14]                 bus error (load/store to an unmapped address)
-//   LED[13:0]               PC bits 15:2 (word address; "frozen" = program spinning)
+//   LED[13:0]               what the program writes to 0xB000_0000 (mini demo:
+//                           the confidence bar); with SW15 up, PC bits 15:2 as
+//                           before (word address; "frozen" = program spinning)
+//   SW15..SW0, BTNC/U/L/R/D read by the program at 0xB000_0004 / 0x8 / 0xC
+//                           (rtl/board_io.v)
 //
 // Clock: 50 MHz from an MMCM. At 100 MHz Vivado reported WNS = -2.023 ns
 // (165 failing endpoints, 18 Oct), so the critical path is about 12 ns and
@@ -28,7 +32,9 @@ module top_fpga #(
     output [6:0]  seg,                 // CA..CG, active low
     output        dp,
     output [7:0]  an,
-    output [15:0] led
+    output [15:0] led,
+    input  [15:0] sw,                  // mini demo: slide switches
+    input         btnc, btnu, btnl, btnr, btnd   // push buttons, 1 when pressed
 );
     // 100 MHz -> 50 MHz
     wire clk_fb, clk_fb_buf, clk50_unbuf, clk50, locked;
@@ -59,6 +65,7 @@ module top_fpga #(
 
     wire [31:0] pc;
     wire        exception, bus_error;
+    wire [13:0] io_led;
 
     // CLKS_PER_BIT = 50,000,000 / 115,200 = 434 (0.01% baud error)
     // REFRESH_BITS 16: 2^16 / 50 MHz = 1.3 ms per digit, the same as before
@@ -66,7 +73,9 @@ module top_fpga #(
         .clk(clk50), .reset_n(reset_n),
         .uart_rx(uart_rx_in), .uart_tx(uart_tx_out),
         .seg(seg), .dp(dp), .an(an),
+        .sw(sw), .btn({btnu, btnd, btnl, btnr, btnc}), .led(io_led),
         .pc(pc), .exception(exception), .bus_error(bus_error));
 
-    assign led = {exception, bus_error, pc[15:2]};
+    // SW15 is read straight from the pin: it only picks what the LEDs show
+    assign led = {exception, bus_error, sw[15] ? pc[15:2] : io_led};
 endmodule
