@@ -53,9 +53,11 @@ menu: tests/menu.c $(MENU:%=tests/%.c) crt0.S link.ld $(wildcard include/*.h)
 	$(PYTHON) bin2hex.py $(BUILD)/$@/imem.bin $(BUILD)/$@/imem.hex $(IMEM_WORDS)
 	$(PYTHON) bin2hex.py $(BUILD)/$@/dmem.bin $(BUILD)/$@/dmem.hex $(DMEM_WORDS)
 
-%: tests/%.c crt0.S link.ld $(wildcard include/*.h)
+# mini demo: a program may have an assembly part, tests/<program>_asm.S,
+# which is linked in when it exists (mnist_demo uses it for the hardware loop)
+%: tests/%.c crt0.S link.ld $(wildcard include/*.h) $(wildcard tests/*_asm.S)
 	mkdir -p $(BUILD)/$@
-	$(CC) $(CFLAGS) $(LDFLAGS) -Wl,-Map=$(BUILD)/$@/$@.map crt0.S $< $(LIBGCC) -o $(BUILD)/$@/$@.elf
+	$(CC) $(CFLAGS) $(LDFLAGS) -Wl,-Map=$(BUILD)/$@/$@.map crt0.S $< $(wildcard tests/$@_asm.S) $(LIBGCC) -o $(BUILD)/$@/$@.elf
 	$(OBJDUMP) -d -M no-aliases $(BUILD)/$@/$@.elf > $(BUILD)/$@/$@.dis
 	@# the course core has no AUIPC: refuse to produce hex that uses it
 	@if grep -q 'auipc' $(BUILD)/$@/$@.dis; then \
