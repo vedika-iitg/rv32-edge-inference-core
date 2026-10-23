@@ -19,6 +19,22 @@
 /* Seven-segment display: base address 0xA0000000 */
 #define SEG_VALUE     REG32(0xA0000000u)  /* Eight hexadecimal digits */
 
+/* Board I/O (mini demo): base address 0xB0000000, rtl/board_io.v */
+#define IO_LED        REG32(0xB0000000u)  /* LED13..LED0 in bits 13:0 */
+#define IO_SW         REG32(0xB0000004u)  /* SW15..SW0 */
+#define IO_BTN        REG32(0xB0000008u)  /* buttons held now */
+#define IO_PRESSED    REG32(0xB000000Cu)  /* buttons pressed since cleared; write 1s to clear */
+#define BTN_C 0x01u
+#define BTN_R 0x02u
+#define BTN_L 0x04u
+#define BTN_D 0x08u
+#define BTN_U 0x10u
+
+static inline int uart_rx_ready(void)
+{
+    return (UART_STATUS & UART_RX_VALID) != 0;
+}
+
 static inline void uart_putc(char c)
 {
     while (!(UART_STATUS & UART_TX_READY))

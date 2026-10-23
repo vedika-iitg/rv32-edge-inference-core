@@ -16,6 +16,7 @@ The instruction and data memories use separate buses, so their address ranges ma
 | Data memory (DMEM) | `0x00000000` | 64 KiB | Read/write | Data, constants, stack |
 | UART | `0x90000000` | Register block | Read/write | Serial communication |
 | Seven-segment display | `0xA0000000` | Register block | Write | Display output |
+| Board I/O | `0xB0000000` | 16 bytes | Read/write | LEDs, switches, buttons (mini demo) |
 | Reserved | `0x80000000` | TBD | — | Reserved for future use |
 
 **Important:** IMEM and DMEM share the same numerical base address because they are intended to use separate instruction and data buses. This must be confirmed against the processor integration.
@@ -43,7 +44,7 @@ The proposed UART configuration is 115200 baud, 8 data bits, no parity, and 1 st
 
 ### Done in Week 2
 
-- **MMIO decoder read path:** `rsel_uart_q` in `rtl/soc.v` registers the UART read selection to align peripheral read data with the writeback (WB) stage, matching Block RAM read timing.
+- **MMIO decoder read path:** `rsel_periph_q` / `rsel_io_q` in `rtl/soc.v` (was `rsel_uart_q` before the mini demo) register the peripheral read selection to align peripheral read data with the writeback (WB) stage, matching Block RAM read timing. UART and board I/O data are combined first, so the DMEM side of the mux stays a single 2-way choice (it is on the critical path).
 - **UART RX and STATUS/RXDATA:** Implemented memory-mapped UART with receive buffering, `STATUS` register (`bit 0` transmitter ready, `bit 1` receive data available, and sticky `bit 2` RX overrun), and `RXDATA` register at offset `+0x8` (reading clears `rx_valid`).
 - **8-digit 7-segment display:** Implemented 8-digit multiplexed common-anode display driver refreshing at approximately 95 Hz (`2^17` cycles per digit switch).
 
@@ -52,7 +53,20 @@ The proposed UART configuration is 115200 baud, 8 data bits, no parity, and 1 st
 The proposed display register base address is `0xA0000000`.
 
 The proposed VALUE register at `0xA0000000` controls eight hexadecimal digits, with digit 0 (the rightmost digit) using bits 3:0. The register layout is provisional and must be confirmed against the implemented peripheral RTL before software relies on it.
-## 5. Memory Access Rules
+## 5. Board I/O (mini demo)
+
+`rtl/board_io.v`, base address `0xB0000000`. Added for the mini demo so the board works without a laptop: the switches pick a built-in test image and an engine, a button runs it, and the LEDs show how confident the network is.
+
+| Offset | Address | Access | Description |
+|---|---|---|---|
+| `0x0` | `0xB0000000` | Read/write | LED: bits 13:0 drive LED13..LED0. LED15 (exception) and LED14 (bus error) are not software controlled. With SW15 up, `top_fpga.v` shows PC bits 15:2 on LED13..LED0 instead, as in week 2 |
+| `0x4` | `0xB0000004` | Read | SW: bits 15:0 = SW15..SW0, through a 2-flip-flop synchroniser |
+| `0x8` | `0xB0000008` | Read | BTN: bits 4:0 = {BTNU, BTND, BTNL, BTNR, BTNC}, debounced (sampled every 2^16 clocks = 1.3 ms) |
+| `0xC` | `0xB000000C` | Read/write | PRESSED: same bit order, set when a button goes down. **Write 1 to clear**: a stalled load can read a register twice, so clear-on-read would lose presses |
+
+The CPU RESET button is not here: it resets the whole system (`top_fpga.v`).
+
+## 6. Memory Access Rules
 
 - All addresses are byte addresses.
 - Software should use `volatile` accesses for memory-mapped peripheral registers.
@@ -60,7 +74,7 @@ The proposed VALUE register at `0xA0000000` controls eight hexadecimal digits, w
 - Unmapped accesses should have defined behavior in the hardware integration; this behavior remains to be specified.
 - The actual instruction-memory and data-memory sizes must match the linker script and implemented memories.
 
-## 6. Related ISA Counters
+## 7. Related ISA Counters
 
 The following CSR addresses are **control and status register (CSR) addresses**, not MMIO addresses:
 
@@ -72,7 +86,7 @@ The following CSR addresses are **control and status register (CSR) addresses**,
 
 See [`isa.md`](isa.md) for the instruction-set and counter details.
 
-## 7. Validation Checklist
+## 8. Validation Checklist
 
 Before treating this map as final:
 

@@ -20,7 +20,8 @@
 // =============================================================================
 module soc #(
     parameter CLKS_PER_BIT = 868,                 // UART: clock / 115200
-    parameter REFRESH_BITS = 17                   // 7-seg scan speed
+    parameter REFRESH_BITS = 17,                  // 7-seg scan speed
+    parameter DEBOUNCE_BITS = 16                  // board I/O button sampling
 ) (
     input         clk,
     input         reset_n,
@@ -29,6 +30,9 @@ module soc #(
     output [6:0]  seg,
     output        dp,
     output [7:0]  an,
+    input  [15:0] sw,                             // mini demo: board I/O at 0xB000_0000
+    input  [4:0]  btn,
+    output [13:0] led,
     output [31:0] pc,
     output        exception,
     output reg    bus_error                       // sticky: a load/store hit no device
@@ -52,13 +56,13 @@ module soc #(
     instr_mem IMEM (.clk(clk), .en(imem_en), .pc(imem_addr), .instr(imem_data));
 
     // ---------------- address decode ----------------
-    wire r_dmem, r_uart, r_seg, r_bad;            // for the load in EX
-    wire w_dmem, w_uart, w_seg, w_bad;            // for the store in WB
-    mmio_decoder rdec (.addr(d_raddr), .sel_dmem(r_dmem), .sel_uart(r_uart), .sel_seg(r_seg), .bad_addr(r_bad));
-    mmio_decoder wdec (.addr(d_waddr), .sel_dmem(w_dmem), .sel_uart(w_uart), .sel_seg(w_seg), .bad_addr(w_bad));
+    wire r_dmem, r_uart, r_seg, r_io, r_bad;      // for the load in EX
+    wire w_dmem, w_uart, w_seg, w_io, w_bad;      // for the store in WB
+    mmio_decoder rdec (.addr(d_raddr), .sel_dmem(r_dmem), .sel_uart(r_uart), .sel_seg(r_seg), .sel_io(r_io), .bad_addr(r_bad));
+    mmio_decoder wdec (.addr(d_waddr), .sel_dmem(w_dmem), .sel_uart(w_uart), .sel_seg(w_seg), .sel_io(w_io), .bad_addr(w_bad));
 
     // ---------------- devices ----------------
-    wire [31:0] dmem_rdata, uart_rdata;
+    wire [31:0] dmem_rdata, uart_rdata, io_rdata;
     data_mem DMEM (.clk(clk), .re(d_re && r_dmem), .raddr(d_raddr), .rdata(dmem_rdata),
                    .we(d_we && w_dmem), .waddr(d_waddr), .wdata(d_wdata), .wstrb(d_wstrb));
 
@@ -72,15 +76,32 @@ module soc #(
         .clk(clk), .reset_n(reset_n), .wr_en(d_we && w_seg), .wr_data(d_wdata), .wr_strb(d_wstrb),
         .seg(seg), .dp(dp), .an(an));
 
+    board_io #(.DEBOUNCE_BITS(DEBOUNCE_BITS)) IO (
+        .clk(clk), .reset_n(reset_n),
+        .wr_en(d_we && w_io), .wr_offset(d_waddr[3:0]), .wr_data(d_wdata),
+        .rd_en(d_re && r_io), .rd_offset(d_raddr[3:0]), .rd_data(io_rdata),
+        .sw(sw), .btn(btn), .led(led));
+
     // ---------------- read mux (in WB) ----------------
     // Which device answered the load that is now in WB. Only updated when a
     // load is issued, so it stays put while the BRAM output is being used.
-    reg rsel_uart_q;
+    //
+    // Mini demo: board I/O is a third source, and this mux is on the core's
+    // critical path. Vivado's week-3 report (WNS +0.592 ns at 50 MHz) starts
+    // DMEM -> one LUT5 here -> bypass -> DOT4 -> result. That LUT5 already
+    // holds the BRAM bit, the write-forward bit and mask (memory.v), the UART
+    // bit and the select. Adding io_rdata and a second select directly would
+    // need 7 inputs = a second LUT level on the worst path. So the UART and
+    // I/O answers are combined first (both come from flip-flops, far from
+    // critical), and `keep` stops Vivado from folding that back in: the DMEM
+    // side still sees exactly one 2-way choice, as before board_io existed.
+    reg rsel_periph_q, rsel_io_q;
     always @(posedge clk or negedge reset_n)
-        if (!reset_n)  rsel_uart_q <= 1'b0;
-        else if (d_re) rsel_uart_q <= r_uart;
+        if (!reset_n)  begin rsel_periph_q <= 1'b0; rsel_io_q <= 1'b0; end
+        else if (d_re) begin rsel_periph_q <= r_uart | r_io; rsel_io_q <= r_io; end
 
-    assign d_rdata = rsel_uart_q ? uart_rdata : dmem_rdata;
+    (* keep = "true" *) wire [31:0] periph_rdata = rsel_io_q ? io_rdata : uart_rdata;
+    assign d_rdata = rsel_periph_q ? periph_rdata : dmem_rdata;
 
     always @(posedge clk or negedge reset_n)
         if (!reset_n) bus_error <= 1'b0;

@@ -31,9 +31,24 @@ module tb_soc;
     wire [6:0] seg; wire dp; wire [7:0] an;
     wire [31:0] pc; wire exception, bus_error;
 
-    soc #(.CLKS_PER_BIT(CPB), .REFRESH_BITS(2)) dut (
+    // mini demo: the board's switches and buttons. +SW=hex sets the switches;
+    // +BTNC=n presses the centre button once, n cycles after reset.
+    reg  [15:0] sw = 16'h0;
+    reg  [4:0]  btn = 5'h0;
+    wire [13:0] led;
+    integer btnc_at;
+    initial begin
+        if (!$value$plusargs("SW=%h", sw)) sw = 16'h0;
+        if ($value$plusargs("BTNC=%d", btnc_at)) begin
+            wait (reset_n); repeat (btnc_at) @(posedge clk);
+            btn[0] = 1; repeat (64) @(posedge clk); btn[0] = 0;
+        end
+    end
+
+    soc #(.CLKS_PER_BIT(CPB), .REFRESH_BITS(2), .DEBOUNCE_BITS(3)) dut (
         .clk(clk), .reset_n(reset_n), .uart_rx(rx_line), .uart_tx(tx_line),
-        .seg(seg), .dp(dp), .an(an), .pc(pc), .exception(exception), .bus_error(bus_error));
+        .seg(seg), .dp(dp), .an(an), .sw(sw), .btn(btn), .led(led),
+        .pc(pc), .exception(exception), .bus_error(bus_error));
 
     // ---------------- laptop side: receive ----------------
     reg [8*256-1:0] got = 0;                    // everything received, as a string
@@ -114,8 +129,8 @@ module tb_soc;
         $display("cycles from reset to \"%0s\": about %0d (UART at %0d clocks/bit in this simulation)", expect_s, cyc, CPB);
         repeat (40*CPB) @(posedge clk);
         $display("");
-        $display("7-seg VALUE = %h, pc = %h, exception = %0d, bus_error = %0d, bytes received = %0d",
-                 dut.SEG.value, pc, exception, bus_error, nrx);
+        $display("7-seg VALUE = %h, LEDs = %b, pc = %h, exception = %0d, bus_error = %0d, bytes received = %0d",
+                 dut.SEG.value, led, pc, exception, bus_error, nrx);
         if (contains(got, expect_s, exp_len) && !exception && !bus_error)
             $display("PASS: program printed \"%0s\"", expect_s);
         else
