@@ -18,6 +18,7 @@ have tb/tb_perf_counters.v rtl/perf_counters.v && { iverilog -I rtl -o sim_out/t
 have tb/tb_requant_relu.v rtl/requant_relu.v && { iverilog -o sim_out/tb_rq tb/tb_requant_relu.v rtl/requant_relu.v && pass "$(vvp -n sim_out/tb_rq | grep -E 'PASS|FAIL')"; }
 have tb/tb_argmax.v rtl/argmax_unit.v && { iverilog -o sim_out/tb_am tb/tb_argmax.v rtl/argmax_unit.v && pass "$(vvp -n sim_out/tb_am | grep -E 'PASS|FAIL')"; }
 have tb/tb_hw_loop.v rtl/hw_loop_unit.v && { iverilog -g2012 -o sim_out/tb_hw tb/tb_hw_loop.v rtl/hw_loop_unit.v && pass "$(vvp -n sim_out/tb_hw | grep -E '^(PASS|FAIL)')"; }
+have tb/tb_board_io.v rtl/board_io.v && { iverilog -o sim_out/tb_io tb/tb_board_io.v rtl/board_io.v && pass "$(vvp -n sim_out/tb_io | grep -E 'PASS|FAIL')"; }
 have tb/tb_uart_peripheral.v rtl/uart_peripheral.v rtl/uart_tx.v rtl/uart_rx.v && { iverilog -o sim_out/tb_up tb/tb_uart_peripheral.v rtl/uart_peripheral.v rtl/uart_tx.v rtl/uart_rx.v && pass "$(vvp -n sim_out/tb_up | grep -E 'PASS|FAIL')"; }
 have milestone1/tb_top_uart.v milestone1/top_uart.v rtl/uart_tx.v rtl/uart_rx.v && {
   iverilog -o sim_out/tb_uart milestone1/tb_top_uart.v milestone1/top_uart.v rtl/uart_tx.v rtl/uart_rx.v 2>/dev/null &&
@@ -56,3 +57,11 @@ have sw/tests/mnist.c sw/include/mnist_model.h sw/include/mnist_images.h && wire
   pass "$(sh tools/run_soc.sh mnist 'MNIST OK' d | grep -E '^(PASS|FAIL)(:|$)')"
 echo "(not run here: the plain MNIST path, 3.9M cycles, about 3 minutes:"
 echo "  CYCLES=6000000 sh tools/run_soc.sh mnist RESULT i tests/vectors/mnist_test0.hex)"
+
+# Mini demo (27 Oct): sw/tests/mnist_demo.c. 'f' = zero-skip engine only, on
+# MNIST test image 0; the expected line is the 10 scores of the Python model.
+echo "== Mini demo: mnist_demo, zero-skip engine, scores equal to Python"
+have sw/tests/mnist_demo.c sw/tests/mnist_demo_asm.S rtl/board_io.v && wired rtl/core/execute.v requant_relu "rqrelu/relu/argmax (B9)" &&
+  pass "$(sh tools/run_soc.sh mnist_demo 'SCO -1498 -3292 1472 3841 -3940 -877 -5938 8434 1090 2102' f tests/vectors/mnist_test0.hex | grep -E '^(PASS|FAIL)(:|$)')"
+echo "(not run here: all four engines, about 5 minutes:"
+echo "  CYCLES=6000000 sh tools/run_soc.sh mnist_demo RESULT i tests/vectors/mnist_test0.hex)"
