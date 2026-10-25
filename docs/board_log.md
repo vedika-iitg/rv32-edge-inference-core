@@ -169,10 +169,10 @@ WNS +0.592 ns. 2,467 LUT, 6 DSP48, 20 RAMB36 (docs/reports/week3_*.txt).
 
 | Menu key | Terminal | 7-seg | Same as simulation? | Who |
 |---|---|---|---|---|
-| 0 rv32i | `RV32I OK` | `00000000` | yes | Vedika Gaonkar |
 | 1 counters | 7 PASS lines, `COUNTERS OK` | `C0C0C0C0` | yes | Vedika Gaonkar |
 | 2 dot4 | `edge cases done`, `random done`, `dot4 retired=223`, `DOT4 OK` | `D07400DF` | yes | Vedika Gaonkar |
 | 3 hwloop | `hw loop cycles=302`, `bne cycles=599`, `HWLOOP OK` | `100F0000` | yes | Vedika Gaonkar |
+| 4 nn_ops | 28 PASS lines, `NN_OPS OK` | `00090000` | yes | Vedika Gaonkar |
 | 5 matvec | plain 193726 / dot4 2170 / dot4+loop 1484 cycles, speedup dot4 89.3x, dot4+loop 130.5x, `MATVEC OK` | `0000087A` | yes | Vedika Gaonkar |
 | 6 fir | plain 86950 / dot4+loop 3540 cycles, `CHECK=C9FFF16C`, speedup=25x, `FIR OK` | `00000DD4` | yes | Vedika Gaonkar |
 | 7 image_echo + send_image.py | `image_echo ready`, digit 7 drawn back, `nonzero_words=45/196` | `0000002D` | yes | Vedika Gaonkar |
