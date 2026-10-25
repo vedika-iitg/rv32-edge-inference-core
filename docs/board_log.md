@@ -159,3 +159,31 @@ Videos and photographs documenting the Week 2 Nexys A7 hardware board tests:
 - `IMG_0794.MOV` (Video recording)
 - `IMG_0799.MOV` (Video recording)
 - `IMG_0810.HEIC` (Photo capture)
+
+---
+
+## Week 3: 23 Oct 2026 (custom instructions on the FPGA = milestone M5)
+
+**Build.** main at `a59242e`, program `week3/board-hex/menu`. Clock 50 MHz,
+WNS +0.592 ns. 2,467 LUT, 6 DSP48, 20 RAMB36 (docs/reports/week3_*.txt).
+
+| Menu key | Terminal | 7-seg | Same as simulation? | Who |
+|---|---|---|---|---|
+| 0 rv32i | `RV32I OK` | `00000000` | yes | Vedika Gaonkar |
+| 1 counters | 7 PASS lines, `COUNTERS OK` | `C0C0C0C0` | yes | Vedika Gaonkar |
+| 2 dot4 | `edge cases done`, `random done`, `dot4 retired=223`, `DOT4 OK` | `D07400DF` | yes | Vedika Gaonkar |
+| 3 hwloop | `hw loop cycles=302`, `bne cycles=599`, `HWLOOP OK` | `100F0000` | yes | Vedika Gaonkar |
+| 5 matvec | plain 193726 / dot4 2170 / dot4+loop 1484 cycles, speedup dot4 89.3x, dot4+loop 130.5x, `MATVEC OK` | `0000087A` | yes | Vedika Gaonkar |
+| 6 fir | plain 86950 / dot4+loop 3540 cycles, `CHECK=C9FFF16C`, speedup=25x, `FIR OK` | `00000DD4` | yes | Vedika Gaonkar |
+| 7 image_echo + send_image.py | `image_echo ready`, digit 7 drawn back, `nonzero_words=45/196` | `0000002D` | yes | Vedika Gaonkar |
+| 8 mnist (t) | 10 lines: plain ≈3869994 / dot4 52262 cycles, speedup=74x, image 8 digit 6 (label 5), `MNIST OK` | `9000CC26` | yes | Vedika Gaonkar |
+
+Videos: [Week 3 Board Test Videos and Photos](https://drive.google.com/drive/folders/1IF13W2BSdlAKA6pJe0IW1S9PB4ShQnci?usp=drive_link)
+- `WhatsApp Image 2026-10-23 at 2.24.42 PM.jpeg` (Key 1: counters)
+- `WhatsApp Image 2026-10-23 at 2.27.08 PM.jpeg` (Key 2: dot4)
+- `WhatsApp Image 2026-10-23 at 2.27.08 PM (1).jpeg` (Key 3: hwloop)
+- `WhatsApp Image 2026-10-23 at 2.29.45 PM.jpeg` (Key 5: matvec)
+- `WhatsApp Image 2026-10-23 at 2.32.11 PM.jpeg` (Key 6: fir)
+- `WhatsApp Video 2026-10-23 at 2.57.53 PM.mp4` (Key 7: image_echo + send_image.py)
+- `WhatsApp Image 2026-10-23 at 3.00.18 PM.jpeg` (Key 8: mnist)
+- `WhatsApp Image 2026-10-23 at 3.07.30 PM.jpeg` (Key 4: nn_ops - 28 PASS lines, `NN_OPS OK`, 7-seg `00090000`)
