@@ -86,3 +86,22 @@ must set the existing `exception`/illegal signal instead of silently writing 0 t
 | `argmax a0, a1, a2` | `0x00C5B50B` |
 | `lp.setup a1, a2` | `0x00C5802B` |
 | `rdcycle a0` | `0xC0002573` |
+
+## 7. Inside the core (week 3): what each instruction costs, measured
+
+Measured with rdcycle on the full system in simulation (sw/tests/*_test.c);
+the board gives the same counts.
+
+| Instruction | Cycles in EX | Stall? | Measured by |
+|---|---|---|---|
+| any ALU op, load, store, `csrrs` (rdcycle/rdinstret) | 1 | no; a load result is used the next cycle through the WB bypass | counters_test |
+| taken branch or jump | 1 + 2 flushed | the 2 wrong-path instructions are squashed | counters_test (5 cycles for rdinstret, j, rdcycle) |
+| not-taken branch | 1 | no | counters_test |
+| `dot4` | 1 | no; 8 back-to-back dot4 = 8 cycles | dot4_test |
+| `rqrelu` | 2 | 1 hold cycle (`ex_busy`); 0 if squashed | nn_ops_test |
+| `relu`, `argmax` | 1 | no | nn_ops_test |
+| `lp.setup` | 1 | no; each jump back to the loop start costs 0 cycles (a `bne` costs 3) | hwloop_test (302 vs 599 cycles) |
+
+Counting rule (rtl/core/pipeline.v): an instruction retires in EX when it is a
+real instruction, the pipeline is not stalled, it is not squashed by a taken
+branch and EX is not busy. Squashed instructions are never counted.
