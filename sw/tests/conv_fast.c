@@ -1,11 +1,12 @@
 /*
- * conv_fast.c - the 3x3 convolution layer of sw/include/conv.h two ways,
+ * conv_fast.c - the 3x3 convolution layer of sw/include/conv.h three ways,
  * each timed with rdcycle (week 4, Vidhathri):
  *   plain  exactly conv.c: 9 software multiplies (__mulsi3) per output
  *   dot4   DOT4 in ordinary C loops: 3 dot4 per output, one per kernel row
  *          (each kernel row packed into one word, see below); requantise +
  *          ReLU in C
- * Both must give the same 676 bytes, and the same CHECK as
+ *   loop   + the hardware loop and rqrelu, in assembly (conv_fast_asm.S)
+ * All three must give the same 676 bytes, and the same CHECK as
  * tools/conv_ref.py. Only then does it print "conv CHECK=" and "CONV OK".
  *
  * The alignment problem: output (r, c) needs pixels c, c+1, c+2 of rows r,
@@ -31,9 +32,12 @@
 #include "neurorv.h"
 #include "conv.h"
 
-static uint8_t  out[2][CONV_N];                 /* one result per version */
+static uint8_t  out[3][CONV_N];                 /* one result per version */
 static uint32_t x2[196];                        /* the image shifted by 2 pixels */
 static uint32_t kw[6];                          /* kernel rows in lanes 0-2, then 1-3 */
+
+/* the loop engine, conv_fast_asm.S: outputs s and s+1 of every 4 */
+void conv_pairs(const uint32_t *src, uint8_t *o, const uint32_t *k, int pairs_per_row);
 
 /* ---------------- plain: exactly conv.c ---------------- */
 static void conv_plain(const uint8_t *x, uint8_t *o)
@@ -100,12 +104,21 @@ static void conv_dot4(const uint8_t *x, uint8_t *o)
     }
 }
 
-static const char *const NAME[2] = {"plain", "dot4 "};
+/* ---------------- loop: hardware loop + rqrelu (assembly) ---------------- */
+static void conv_loop(const uint8_t *x, uint8_t *o)
+{
+    pack_kernel();
+    make_copy((const uint32_t *)x);
+    conv_pairs((const uint32_t *)x, o, kw, 7);      /* c = 4q, 4q+1 */
+    conv_pairs(x2, o + 2, kw, 6);                   /* c = 4q+2, 4q+3 */
+}
+
+static const char *const NAME[3] = {"plain", "dot4 ", "loop "};
 
 int main(void)
 {
     for (;;) {
-        uart_puts("\r\nconv_fast, 3x3 filter on a test image (plain, dot4): 0-9 > ");
+        uart_puts("\r\nconv_fast, 3x3 filter on a test image (plain, dot4, loop): 0-9 > ");
         char k = uart_getc();
         uart_putc(k);
         uart_puts("\r\n");
@@ -113,27 +126,28 @@ int main(void)
             continue;
         const uint8_t *x = conv_image(k - '0');
 
-        uint32_t cyc[2], check[2];
-        for (int e = 0; e < 2; e++) {
+        uint32_t cyc[3], check[3];
+        for (int e = 0; e < 3; e++) {
             for (int i = 0; i < CONV_N; i++) out[e][i] = 0xEE;   /* so stale data cannot pass */
             uint32_t c0 = read_cycles();
             if (e == 0) conv_plain(x, out[0]);
-            else conv_dot4(x, out[1]);
+            else if (e == 1) conv_dot4(x, out[1]);
+            else conv_loop(x, out[2]);
             cyc[e] = read_cycles() - c0;
             check[e] = conv_check(out[e]);
         }
 
-        conv_art(x, out[1]);
-        for (int e = 0; e < 2; e++) {
+        conv_art(x, out[2]);
+        for (int e = 0; e < 3; e++) {
             uart_puts("ENG "); uart_puts(NAME[e]); uart_puts(" cycles="); putdec(cyc[e]);
             uart_puts(" speedup="); putdec((cyc[0] + (cyc[e] >> 1)) / cyc[e]);
             uart_puts("x check="); puthex(check[e]); uart_puts("\r\n");
         }
-        int ok = check[0] == check[1];
+        int ok = check[0] == check[1] && check[0] == check[2];
         if (ok) {
-            uart_puts("conv CHECK="); puthex(check[1]); uart_puts("\r\nCONV OK\r\n");
+            uart_puts("conv CHECK="); puthex(check[2]); uart_puts("\r\nCONV OK\r\n");
         } else
             uart_puts("CONV FAILED: the versions disagree\r\n");
-        SEG_VALUE = ok ? check[1] : 0xBAD0BAD0u;
+        SEG_VALUE = ok ? check[2] : 0xBAD0BAD0u;
     }
 }
