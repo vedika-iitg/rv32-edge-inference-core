@@ -1,5 +1,5 @@
 #!/bin/sh
-# check_all.sh - the "done" check (week 2 + week 3). Run from the repo root:
+# check_all.sh - the "done" check (weeks 2 to 4). Run from the repo root:
 #     sh tools/check_all.sh
 # Milestone 3 = every unit testbench prints PASS.
 # Milestone 4 (simulation half) = the C programs print the right answer on the
@@ -65,3 +65,12 @@ have sw/tests/mnist_demo.c sw/tests/mnist_demo_asm.S rtl/board_io.v && wired rtl
   pass "$(sh tools/run_soc.sh mnist_demo 'SCO -1498 -3292 1472 3841 -3940 -877 -5938 8434 1090 2102' f tests/vectors/mnist_test0.hex | grep -E '^(PASS|FAIL)(:|$)')"
 echo "(not run here: all four engines, about 5 minutes:"
 echo "  CYCLES=6000000 sh tools/run_soc.sh mnist_demo RESULT i tests/vectors/mnist_test0.hex)"
+
+# Week 4: the 3x3 convolution layer (sw/include/conv.h). conv = plain RV32I;
+# conv_fast = plain, DOT4, DOT4 + hardware loop + rqrelu, and it prints the
+# CHECK only if all three agree. The expected CHECK comes from the Python model.
+echo "== Week 4: 3x3 convolution, plain vs custom instructions (same answer, fewer cycles)"
+have sw/tests/conv.c sw/include/conv.h tools/conv_ref.py &&
+  pass "$(sh tools/run_soc.sh conv "$(python3 tools/conv_ref.py 0)" 0 | grep -E '^(PASS|FAIL)(:|$)')"
+have sw/tests/conv_fast.c sw/include/conv.h tools/conv_ref.py &&
+  pass "$(sh tools/run_soc.sh conv_fast "$(python3 tools/conv_ref.py 3)" 3 | grep -E '^(PASS|FAIL)(:|$)')"
