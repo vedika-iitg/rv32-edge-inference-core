@@ -38,4 +38,4 @@ FIR has no separate DOT4 column: `fir_fast.c` applies DOT4 and the hardware loop
 | MNIST (`mnist_demo`) | Yes, the mini-demo bitstream, 23–24 Oct | Yes (e.g. image 9 with the buttons: 7-seg `90015031`, the simulated count) |
 | matvec, FIR, hardware loop | Yes, the week-3 menu bitstream, 23 Oct (keys 5, 6, 3) | Yes, for the menu build. The menu links all tests into one program, so its numbers differ by a few cycles from the stand-alone programs above (matvec loop 1,484, FIR 86,950 / 3,540). Compare like with like |
 | self-test (`insn_check`) | Not as its own program yet. Keys 1–4 of the menu (counters, dot4, hwloop, nn_ops) test the same instructions on the board | |
-| 3×3 convolution (`conv_fast`) | To do (week 4, own bitstream) | |
+| 3×3 convolution (`conv_fast`) | Yes, conv_fast bitstream, 3 Nov (images 0, 3, 9) | Yes |
