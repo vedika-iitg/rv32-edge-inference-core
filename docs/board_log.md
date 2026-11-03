@@ -187,3 +187,29 @@ Videos: [Week 3 Board Test Videos and Photos](https://drive.google.com/drive/fol
 - `WhatsApp Video 2026-10-23 at 2.57.53 PM.mp4` (Key 7: image_echo + send_image.py)
 - `WhatsApp Image 2026-10-23 at 3.00.18 PM.jpeg` (Key 8: mnist)
 - `WhatsApp Image 2026-10-23 at 3.07.30 PM.jpeg` (Key 4: nn_ops - 28 PASS lines, `NN_OPS OK`, 7-seg `00090000`)
+
+---
+
+## Week 4: 3 Nov 2026 (3×3 convolution on the FPGA = milestone M8)
+
+**What was tested:** `sw/tests/conv_fast.c` + `conv_fast_asm.S`. One 3×3 convolution layer (Laplacian filter, requantise + ReLU) on a built-in MNIST test image, run three ways and timed: plain RV32I, DOT4, and DOT4 + hardware loop + rqrelu. The hardware is the same as the mini-demo bitstream; only the program in the BRAMs changed. Program hex = `make -C sw conv_fast` on `main` at `2a9b537`.
+
+**Build (Vivado 2025.2, 50 MHz):** WNS +0.818 ns, WHS +0.133 ns, 0 failing endpoints, 0 unrouted nets (same logic as the mini-demo build, +0.858 ns there).
+
+**Set-up:** terminal at 115200 on the board's COM port, then type one digit 0-9.
+
+**Expected:** the counters count clock cycles, so each number must equal the RTL simulation exactly. The 7-segment display shows the CHECK, which must equal `python3 tools/conv_ref.py <digit>`.
+
+| Key | Expected plain / DOT4 / loop cycles (simulation) | Expected CHECK = 7-seg | Seen on the FPGA | Status |
+|---|---|---|---|---|
+| 0 | 203,373 / 11,109 / 8,879 | `DE850083` | same cycles, same CHECK, `CONV OK` | PASS |
+| 3 | 237,038 / 11,078 / 8,879 | `00954DAE` | same cycles, same CHECK, `CONV OK` | PASS |
+| 9 | 228,293 / 11,093 / 8,879 | `7104EFA2` | same cycles, same CHECK, `CONV OK` | PASS |
+
+Keys 1, 2, 4-8 were not run on the board; their simulated values are in `docs/conv.md`. Speedup on the board: 203,373 / 8,879 = 23× on image 0 (DOT4 alone 18×). The loop version takes 8,879 cycles on every image, while the plain version depends on the amount of ink.
+
+`CONV OK` means all three versions gave the same 676 output bytes. Each run also prints the input and the filtered output as text pictures.
+
+**Who:** Vedika Gaonkar.
+
+**Evidence:** photo or video of the terminal and the 7-segment display: https://drive.google.com/drive/folders/1iKmUh-V9huVY7JdHNd4SzwPRE6iSVxc5?usp=drive_link
