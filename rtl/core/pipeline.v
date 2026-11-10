@@ -1,30 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// pipeline.v - module pipe: the course's 3-stage RV32I core (Lab 5 skeleton,
-// TODOs filled in) = IF_ID -> execute -> wb, plus the register file.
-//
-//   stage 1  IF+ID   IF_ID.v    fetch, decode, ID/EX register
-//   stage 2  EX      execute.v  register read, ALU, branch, EX/WB register
-//   stage 3  MEM+WB  wb.v       store/load formatting, register write
-//
-// Week 2 changes (Vedika):
-//   1. third register read port (reg_rdata3), addressed by the rd field in
-//      ID/EX, with the same WB bypass as ports 1 and 2. dot4 and argmax read
-//      the OLD value of rd (docs/isa.md), so they need it.
-//   2. dmem_read_ready is gated with !branch_stall, so a load in the shadow
-//      of a taken branch never reaches memory. Needed because reading UART
-//      RXDATA has a side effect (it pops the received byte).
-//   3. (Hasini) exception is raised here, in EX, and only for an instruction
-//      that is not squashed; see the note in IF_ID.v.
-//
-// Week 3 (one commit per unit, in this order):
-//   H1 Hasini     NeuroRV decoder in IF_ID; its flags come down ID/EX
-//   H2 Hasini     performance counters + csrrs reads
-//   V1 Vedika     DOT4 in EX (uses the third read port)
-//   Y1 Yukta      hardware loop on the fetch PC
-//   D1 Vidhathri  ex_busy: hold fetch and ID/EX while EX needs a 2nd cycle
-//   B9 Bhuvana    rqrelu (2 cycles), relu, argmax in EX
-// =============================================================================
+
 module pipe
 #(
     parameter [31:0] RESET = 32'h0000_0000
@@ -146,7 +121,7 @@ assign reg_rdata1 = (src1_select == 5'd0) ? 32'h0 :
                     (wb_fwd_ok && wb_dest_reg_sel == src1_select) ? wb_value : regs[src1_select];
 assign reg_rdata2 = (src2_select == 5'd0) ? 32'h0 :
                     (wb_fwd_ok && wb_dest_reg_sel == src2_select) ? wb_value : regs[src2_select];
-// third read port, addressed by rd: the old rd for dot4 (V1) and argmax (B9)
+// third read port, addressed by rd: the old rd for dot4 and argmax 
 assign reg_rdata3 = (dest_reg_sel == 5'd0) ? 32'h0 :
                     (wb_fwd_ok && wb_dest_reg_sel == dest_reg_sel) ? wb_value : regs[dest_reg_sel];
 
@@ -166,14 +141,7 @@ always @(posedge clk or negedge reset) begin
     else        stall_read <= stall;
 end
 
-// ---------------------------------------------------------------------------
-// Week 3 (H2): performance counters. An instruction "retires" when it is in EX,
-// is a real instruction (not a reset bubble), the pipeline is not stalled and
-// it is not squashed by a taken branch. From EX nothing can stop it any more
-// (this core has no traps), so counting here gives the same totals as counting
-// in WB, one cycle earlier. A csrrs reads the counters in EX, so rdinstret
-// sees every instruction before it, and none after it.
-// ---------------------------------------------------------------------------
+
 wire        ex_retire = ex_valid && !stall_read && !branch_stall && !ex_busy;  // D1: count once
 wire [31:0] csr_rdata;
 wire        csr_valid;                 // always 1 for a decoded csr_read
@@ -205,13 +173,7 @@ execute execute (
     .ex_busy(ex_busy)
 );
 
-// ---------------------------------------------------------------------------
-// Week 3 (Y1): hardware loop (rtl/hw_loop_unit.v, docs/hwloop_spec.md).
-// lp.setup is armed in EX: count = rs1, end = rs2, start = PC(lp.setup) + 4.
-// The unit watches the PC being FETCHED; when it reaches the end address and
-// iterations remain, the next fetch is the start address instead of PC + 4.
-// So the jump back costs no instruction and no flushed cycle, unlike bne.
-// ---------------------------------------------------------------------------
+
 wire        redirect       = branch_taken && !branch_stall;   // taken branch/jump in EX
 wire        loop_cfg_valid = lp_setup && !branch_stall && !stall_read;
 wire        loop_jump, loop_active;
@@ -224,8 +186,7 @@ hw_loop_unit u_hw_loop (
     .loop_jump(loop_jump), .loop_target(loop_target), .loop_active(loop_active)
 );
 
-// PC update. Priority: a taken branch/jump in EX, then the loop jump, then PC + 4.
-// With no loop armed this is exactly the week-2 line.
+
 wire [31:0] seq_pc = loop_jump ? loop_target : fetch_pc + 4;
 always @(posedge clk or negedge reset) begin
     if (!reset)
@@ -249,8 +210,7 @@ wb wb_stage (
     .wb_stall_first_o(wb_stall_first), .wb_stall_second_o(wb_stall_second)
 );
 
-// Exception: an illegal / misaligned instruction that really executes (it is
-// in EX and not in the shadow of a taken branch). Sticky until reset.
+
 reg exception_r;
 always @(posedge clk or negedge reset) begin
     if (!reset)

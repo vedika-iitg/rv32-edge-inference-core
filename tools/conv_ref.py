@@ -1,25 +1,5 @@
 #!/usr/bin/env python3
-"""conv_ref.py - Python model of the 3x3 convolution layer (week 4, Bhuvana).
 
-The same layer as sw/include/conv.h, run by sw/tests/conv.c (plain RV32I) and
-sw/tests/conv_fast.c (DOT4, hardware loop, rqrelu). Prints the checksum the
-board / simulation must print for one of the 10 built-in test images.
-
-    python3 tools/conv_ref.py 0          -> conv CHECK=XXXXXXXX  (image 0)
-    python3 tools/conv_ref.py 3 --art    -> the same + the picture
-
-The layer:
-  - input: built-in MNIST test image n (28x28, pixels 0..127), read straight
-    from sw/include/mnist_images.h, so no dataset is needed
-  - one 3x3 filter K (a Laplacian edge detector, x15), no padding, so the
-    output is 26x26: acc[r][c] = sum K[i][j] * x[r+i][c+j]
-  - requantise + ReLU exactly like the rqrelu instruction (docs/isa.md):
-    out = clamp(((acc << 4) * 16384) >> 24, 0, 127), arithmetic shift.
-    With M = 16384 = 2^14 that is exactly clamp(acc >> 6, 0, 127), which is
-    what the plain C versions compute (a shift, no multiply). Python's >> on
-    a negative int rounds toward minus infinity, like >>> in the hardware
-  - CHECK: rotate left by 1 and xor each output byte, row by row (as fir_ref)
-"""
 import os
 import re
 import sys

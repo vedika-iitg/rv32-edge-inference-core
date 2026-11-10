@@ -1,18 +1,4 @@
 `timescale 1ns/1ps
-// =============================================================================
-// dot4_unit.v - 4-lane signed int8 dot product with 32-bit accumulate
-//
-//   result = acc + a0*b0 + a1*b1 + a2*b2 + a3*b3      (wraps mod 2^32)
-//   lane i = bits [8i+7:8i], lane 0 = bits 7:0 (same order as lw loads bytes)
-//
-// Instruction: dot4 rd, rs1, rs2  (custom-0, funct3 000, docs/isa.md)
-//   a   <- rs1
-//   b   <- rs2
-//   acc <- old value of rd (third register-file read port)
-//
-// Purely combinational: 1 EX cycle, no stall. Golden model: model/dot4_ref.py
-// Ports frozen for Milestone 2 (11 Oct 2026). Owner: Vedika.
-// =============================================================================
 module dot4_unit (
     input  [31:0] a,        // rs1: 4 x int8
     input  [31:0] b,        // rs2: 4 x int8

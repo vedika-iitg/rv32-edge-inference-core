@@ -1,17 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// uart_peripheral.v - memory-mapped UART at 0x9000_0000 (docs/memory_map.md).
-// Wraps Hasini's uart_tx / uart_rx (Milestone 1) with three registers:
-//
-//   +0x0 TXDATA  W  byte to send. Ignored if tx_ready = 0, so poll STATUS first
-//   +0x4 STATUS  R  bit 0 tx_ready, bit 1 rx_valid, bit 2 rx_overrun (sticky)
-//   +0x8 RXDATA  R  last received byte; reading it clears rx_valid
-//
-// Timing (same as the data BRAM, so the core cannot tell the difference):
-//   - reads: address in EX, data registered on the clock edge, used in WB
-//   - writes: happen in WB (that is when the core drives dmem_write_*)
-// Week 2, Vidhathri.
-// =============================================================================
+
 module uart_peripheral #(
     parameter CLKS_PER_BIT = 868                  // 100 MHz / 115200
 ) (

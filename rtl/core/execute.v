@@ -1,12 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// execute.v - stage 2 of the course core (Lab 3 skeleton, TODOs filled in):
-// operand mux, ALU, branch compare and next PC, the EX/WB pipeline register.
-// Branches and jumps resolve HERE, so a taken one costs 2 flushed slots
-// (branch_stall = wb_branch || wb_branch_nxt squashes the next two instructions).
-// Week 3: the NeuroRV results join the result mux here: counter reads (H2),
-// dot4 (V1), rqrelu / relu / argmax (B9).
-// =============================================================================
+
 module execute
 #(
     parameter [31:0] RESET = 32'h0000_0000
@@ -71,18 +64,9 @@ assign alu_operand2 = immediate_sel ? execute_imm : reg_rdata2;
 assign ex_result_subs = {alu_operand1[31], alu_operand1} - {alu_operand2[31], alu_operand2};
 assign ex_result_subu = {1'b0, alu_operand1} - {1'b0, alu_operand2};
 
-// SRA/SRAI (week 2 fix): written as its own signed wire. Inside
-// "cond ? $signed(a) >>> n : a >> n" the unsigned branch makes the WHOLE
-// expression unsigned, and Verilog then does >>> as a LOGICAL shift, so
-// srai x, 0x84000000, 24 gave 0x00000084 instead of 0xFFFFFF84. Found by
-// sw/tests/memtest.c (gcc sign-extends a char with slli + srai).
+
 wire signed [31:0] ex_result_sra = $signed(alu_operand1) >>> alu_operand2[4:0];
 
-// Week 3 (V1): DOT4, rd = rd + 4 signed int8 products (rtl/dot4_unit.v).
-// One EX cycle, no stall: the 4 multiplies run in parallel on DSP48 slices.
-// a = rs1 (alu_operand1), b = rs2 (alu_operand2: custom instructions never
-// select the immediate), acc = old rd from the third read port, so a chain of
-// dot4 into the same rd gets each new sum through the WB bypass.
 wire [31:0] dot4_result;
 dot4_unit u_dot4 (.a(alu_operand1), .b(alu_operand2), .acc(reg_rdata3), .result(dot4_result));
 
@@ -150,15 +134,7 @@ always @(*) begin
     endcase
 end
 
-// Week 3 (D1): ex_busy = 1 while a 2-cycle instruction is in its FIRST EX
-// cycle. Then fetch, the IMEM output and ID/EX hold still (pipeline.v,
-// IF_ID.v, wb.v), and a bubble goes into EX/WB below, so nothing is written
-// or redirected twice. Only rqrelu needs it.
-//
-// Week 3 (B9): rqrelu takes 2 EX cycles (rtl/requant_relu.v):
-//   E1  rq_phase = 0, ex_busy = 1: the 32 x 16 product is captured at the edge
-//   E2  rq_phase = 1, ex_busy = 0: shift + clamp, the result goes to EX/WB
-// An rqrelu in the shadow of a taken branch is squashed, so it never stalls.
+
 reg rq_phase;
 assign ex_busy = rqrelu && !rq_phase && !branch_stall;
 always @(posedge clk or negedge reset) begin

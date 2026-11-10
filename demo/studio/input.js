@@ -1,13 +1,4 @@
-// input.js - where the image comes from: a drawing pad (mouse, touchpad,
-// pen or finger), the laptop's webcam pointed at a digit on paper, or an
-// MNIST test image. Every source ends in toMnist(), which makes the picture
-// look like the training data before it is sent:
-//   1. white ink on black, grey levels 0..255
-//   2. cut to the bounding box of the ink
-//   3. scaled so the longer side is 20 pixels (MNIST digits sit in a 20x20 box)
-//   4. placed in a 28x28 frame with its centre of mass at the centre
-// Skipping these steps is the usual reason a drawn "1" comes back as a 7.
-// Mini demo, Vidhathri.
+
 "use strict";
 
 // ---- the 28x28 conversion -------------------------------------------------

@@ -1,26 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// top_fpga.v - Nexys A7 top level for NeuroRV (pins in constraints/nexys_a7.xdc).
-//
-//   CPU RESET button (C12)  resets the core (active low, synchronised here)
-//   USB-UART  C4 in / D4 out  115200 8N1 to the laptop (tools/uart_listen.py)
-//   7-segment               whatever the program writes to 0xA000_0000
-//   LED[15]                 exception (illegal instruction / misaligned fetch)
-//   LED[14]                 bus error (load/store to an unmapped address)
-//   LED[13:0]               what the program writes to 0xB000_0000 (mini demo:
-//                           the confidence bar); with SW15 up, PC bits 15:2 as
-//                           before (word address; "frozen" = program spinning)
-//   SW15..SW0, BTNC/U/L/R/D read by the program at 0xB000_0004 / 0x8 / 0xC
-//                           (rtl/board_io.v)
-//
-// Clock: 50 MHz from an MMCM. At 100 MHz Vivado reported WNS = -2.023 ns
-// (165 failing endpoints, 18 Oct), so the critical path is about 12 ns and
-// 100 MHz cannot work; 50 MHz (20 ns) leaves about 8 ns of margin.
-// MMCM: VCO = 100 MHz x 10 = 1000 MHz (Artix-7 range 600-1200), / 20 = 50 MHz.
-// Vivado derives the 50 MHz clock constraint from the MMCM by itself, so the
-// .xdc keeps its 100 MHz create_clock on the clk pin.
-// Week 2, Vidhathri.
-// =============================================================================
+
 module top_fpga #(
     parameter CLK_HZ = 50_000_000,     // core clock after the MMCM
     parameter BAUD   = 115_200

@@ -1,8 +1,4 @@
-// model.js - the int8 MNIST network (784-32-10) in JavaScript, bit for bit the
-// same arithmetic as the Python golden model and sw/tests/mnist_demo.c.
-// The page uses it to check every answer the board sends back, and the
-// practice board (board.js) uses it when no board is connected.
-// Data: data.js (tools/gen_studio_data.py). Mini demo, Bhuvana.
+
 "use strict";
 
 const NRV_MODEL = (() => {

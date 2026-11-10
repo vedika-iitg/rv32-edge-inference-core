@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
-"""gen_studio_data.py - the data the demo web page (demo/studio/) needs, as
-one JavaScript file: demo/studio/data.js.
 
-    python3 tools/gen_studio_data.py --mnist mnist.npz            # 100 test images
-    python3 tools/gen_studio_data.py --mnist mnist.npz --count 200
-
-It holds
-  - the int8 model, read from exported_weights/ (Bhuvana's export, the same
-    numbers as sw/include/mnist_model.h): W1 32x784, W2 10x32 as int8,
-    B1, B2 as int32, M and S of the requantise step
-  - the first COUNT MNIST test images (784 bytes each, 0..255) and labels
-The page uses the model to compute, in the browser, what our Python golden
-model predicts for every image it sends, so each board answer is checked live.
-mnist.npz: https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz
-Mini demo, Bhuvana.
-"""
 import argparse
 import base64
 import os

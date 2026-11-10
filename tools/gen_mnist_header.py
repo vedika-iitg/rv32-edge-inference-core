@@ -1,21 +1,5 @@
 #!/usr/bin/env python3
-"""gen_mnist_header.py - turn the exported model into C headers for sw/tests/mnist.c.
 
-    python3 tools/gen_mnist_header.py                       # weights only
-    python3 tools/gen_mnist_header.py --mnist mnist.npz     # + 10 test images
-    python3 tools/gen_mnist_header.py --mnist mnist.npz --first 40
-
-Reads exported_weights/{w1_dot4,w2_dot4,b1,b2}.hex and requant_params.txt
-(Bhuvana's export, the same numbers as train_mnist_int8.py), and writes
-  sw/include/mnist_model.h   W1[32*196], W2[10*8] (4 int8 per word, lane 0 =
-                             bits 7:0), B1[32], B2[10], M_REQ, S_REQ
-  sw/include/mnist_images.h  N_IMAGES test images as words of 4 pixels, already
-                             shifted right by 1 (0..127, as infer_int8 does),
-                             their labels, and the digit the Python int8 model
-                             predicts (EXPECT), so the C program can check itself.
-The headers are committed, so building mnist.c needs neither numpy nor MNIST.
-mnist.npz: https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz
-"""
 import argparse
 import os
 

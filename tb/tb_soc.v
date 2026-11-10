@@ -1,26 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// tb_soc.v - runs a C program on the whole system (core + memories + UART +
-// 7-seg) and acts as the laptop on the other end of the UART.
-//
-//   - decodes every byte the program sends on uart_tx and prints it
-//   - optionally types the bytes in RX_TEXT into uart_rx (after the program
-//     has printed its first line), one byte at a time
-//   - week 3 (Yukta): then optionally sends a binary file, +RXHEX=file.hex
-//     (one byte per line, at most 4096), e.g. an MNIST image made by
-//     tools/send_image.py --write-hex
-//   - at the end prints the 7-segment VALUE register and a PASS/FAIL line:
-//     PASS if the program printed EXPECT and no exception / bus error happened
-//
-// Run (from the repo root, after `make -C sw hello`):
-//   cp sw/build/hello/*.hex .
-//   iverilog -g2012 -I rtl/core -o tb_soc tb/tb_soc.v rtl/soc.v rtl/memory.v \
-//       rtl/mmio_decoder.v rtl/uart_peripheral.v rtl/uart_tx.v rtl/uart_rx.v \
-//       rtl/seven_seg_peripheral.v rtl/core/pipeline.v rtl/core/IF_ID.v \
-//       rtl/core/execute.v rtl/core/wb.v
-//   vvp tb_soc +EXPECT=hello +RX=AB
-//   vvp tb_soc +EXPECT=RESULT +RX=i +RXHEX=image.hex
-// =============================================================================
+
 module tb_soc;
     localparam CPB = 16;                        // fast UART for simulation only
     reg clk = 0, reset_n = 0;

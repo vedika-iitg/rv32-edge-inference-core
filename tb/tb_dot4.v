@@ -1,9 +1,4 @@
 `timescale 1ns/1ps
-// tb_dot4.v - checks dot4_unit against tests/vectors/dot4_vectors.hex
-// (10 edge cases + 10,000 random cases from model/dot4_ref.py).
-//
-//   iverilog -o tb_dot4 tb/tb_dot4.v rtl/dot4_unit.v && vvp tb_dot4
-//   (Vivado: add both files, put dot4_vectors.hex in the simulation directory)
 module tb_dot4;
     localparam N_MAX = 20000;
 

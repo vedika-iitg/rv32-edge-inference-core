@@ -1,17 +1,4 @@
-`timescale 1ns/1ps
-// =============================================================================
-// perf_counters.v - cycle / instruction / DOT4 counters, read with csrrs.
-//
-//   rdcycle   rd  -> csrrs rd, 0xC00, x0   clock cycles since reset
-//   rdinstret rd  -> csrrs rd, 0xC02, x0   instructions retired
-//   csrr rd,0xC03                          DOT4 instructions retired (Goal)
-//
-// These numbers ARE the project's result (speedup = plain cycles / DOT4
-// cycles), so they must be exact: tb/tb_perf_counters.v checks every one.
-// The read is combinational: csr_rdata is valid in the same EX cycle as
-// csr_addr, and EX puts it on the result mux when the decoder's csr_read is 1.
-// Ports frozen 11 Oct; body week 2. Owner: Hasini.
-// =============================================================================
+
 `include "neurorv_ops.vh"
 
 module perf_counters (

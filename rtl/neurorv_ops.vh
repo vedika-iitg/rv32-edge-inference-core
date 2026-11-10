@@ -1,9 +1,4 @@
-// =============================================================================
-// neurorv_ops.vh - opcodes and function codes of the NeuroRV extensions.
-// Single source of truth in Verilog for docs/isa.md. Include it in if_id.v:
-//     `include "neurorv_ops.vh"
-// Frozen for Milestone 2 (11 Oct 2026). Owner: Hasini.
-// =============================================================================
+
 `ifndef NEURORV_OPS_VH
 `define NEURORV_OPS_VH
 

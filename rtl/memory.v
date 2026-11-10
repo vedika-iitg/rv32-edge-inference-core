@@ -1,18 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// memory.v - instruction and data memories (course Lab 4A, enlarged for NeuroRV).
-//
-//   instr_mem  16 KB = 4,096 x 32-bit   (course: 4 KB)   loaded from imem.hex
-//   data_mem   64 KB = 16,384 x 32-bit  (course: 4 KB)   loaded from dmem.hex
-//
-// Both are synchronous-read block RAMs: the address goes in on one clock edge
-// and the data comes out after it, so a load's data arrives one stage later
-// (in WB). On the Artix-7 a 36 Kb BRAM holds 1,024 x 32 bits, so IMEM uses 4
-// BRAM36 and DMEM 16 BRAM36 (out of 135 on the XC7A100T). Check the real count
-// in Vivado's utilisation report.
-//
-// Week 2, Vidhathri. Sizes and addresses: docs/memory_map.md.
-// =============================================================================
+
 module instr_mem #(
     parameter WORDS = 4096,                  // 16 KB
     parameter AW    = 12                     // log2(WORDS)

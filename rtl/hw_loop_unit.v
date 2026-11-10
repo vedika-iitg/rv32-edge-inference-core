@@ -1,25 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// hw_loop_unit.v - zero-overhead hardware loop (one level).
-//
-//   lp.setup rs1, rs2      (custom-1, funct3 000, docs/isa.md)
-//     rs1 = iteration count N, rs2 = address of the LAST body instruction
-//     body = PC_setup+4 .. rs2, runs N times; full rules in docs/hwloop_spec.md
-//
-// Every time fetch reaches the last body instruction and iterations remain,
-// the unit redirects fetch to the first body instruction, so the loop costs
-// no branch instruction and no 2-cycle taken-branch bubble.
-//
-// Week 2 (Yukta): the Milestone 3 TODOs are done:
-//   - the count only moves when fetch really advances (fetch_advance), so a
-//     stall cannot eat an iteration
-//   - a taken branch/jump in EX this cycle wins: fetch goes to the branch
-//     target, and the fetch of the end address that it squashes is NOT
-//     counted (at_end is gated with !branch_taken)
-//   - N = 0 behaves like N = 1 (the body is already in the pipeline when
-//     lp.setup executes, so it cannot be skipped cheaply)
-// Test: tb/tb_hw_loop.v (count 0/1/2/5/100, stalls, branch in the body, re-arm).
-// =============================================================================
+
 module hw_loop_unit (
     input             clk,
     input             reset_n,

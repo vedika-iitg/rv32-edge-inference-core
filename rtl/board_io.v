@@ -12,18 +12,6 @@
 //                       ("write 1 to clear"), so a program that is busy for
 //                       a while still sees every press exactly once
 //
-// Why write-1-to-clear and not clear-on-read: the core can hold a load in EX
-// for more than one cycle (a stall), and then it reads the register twice.
-// A clear-on-read register would hand the second read a 0, and the press
-// would be lost. We found this in simulation (tb_soc, +BTNC). A store
-// happens exactly once, so clearing with a store is safe.
-//
-// Debounce: a mechanical button bounces for a few ms. We only look at the
-// buttons once every 2^DEBOUNCE_BITS clocks (2^16 / 50 MHz = 1.3 ms) and take
-// that sample as the button state, so bounces shorter than that are not seen
-// as extra presses.
-// Reads work like the UART: the data is registered on the clock edge after
-// the load's address (EX), and soc.v's read mux picks it up in WB.
 // =============================================================================
 module board_io #(
     parameter DEBOUNCE_BITS = 16                  // small value in simulation

@@ -1,23 +1,4 @@
 `timescale 1ns/1ps
-// =============================================================================
-// soc.v - the whole NeuroRV system minus the board pins:
-//
-//        +--------+  inst bus   +-----------+
-//        |  pipe  |------------>| instr_mem | 16 KB
-//        | (core) |             +-----------+
-//        |        |  data bus   +-------------+   +-----------+
-//        |        |------------>| mmio_decoder|-->| data_mem  | 64 KB  0x0000_xxxx
-//        |        |             |  (rd + wr)  |-->| uart      |        0x9000_xxxx
-//        |        |<---- mux ---|             |-->| seven_seg |        0xA000_xxxx
-//        +--------+             +-------------+   +-----------+
-//
-// Read path: the core puts the load address out in EX. The decoder picks the
-// device, the device registers its data on the clock edge, and rsel_q (the
-// device choice, registered on the same edge) steers the mux in WB.
-// Write path: the core drives the store in WB; the decoder on the write
-// address enables exactly one device.
-// Week 2, Vidhathri. Simulated with tb/tb_soc.v.
-// =============================================================================
 module soc #(
     parameter CLKS_PER_BIT = 868,                 // UART: clock / 115200
     parameter REFRESH_BITS = 17,                  // 7-seg scan speed
@@ -82,19 +63,6 @@ module soc #(
         .rd_en(d_re && r_io), .rd_offset(d_raddr[3:0]), .rd_data(io_rdata),
         .sw(sw), .btn(btn), .led(led));
 
-    // ---------------- read mux (in WB) ----------------
-    // Which device answered the load that is now in WB. Only updated when a
-    // load is issued, so it stays put while the BRAM output is being used.
-    //
-    // Mini demo: board I/O is a third source, and this mux is on the core's
-    // critical path. Vivado's week-3 report (WNS +0.592 ns at 50 MHz) starts
-    // DMEM -> one LUT5 here -> bypass -> DOT4 -> result. That LUT5 already
-    // holds the BRAM bit, the write-forward bit and mask (memory.v), the UART
-    // bit and the select. Adding io_rdata and a second select directly would
-    // need 7 inputs = a second LUT level on the worst path. So the UART and
-    // I/O answers are combined first (both come from flip-flops, far from
-    // critical), and `keep` stops Vivado from folding that back in: the DMEM
-    // side still sees exactly one 2-way choice, as before board_io existed.
     reg rsel_periph_q, rsel_io_q;
     always @(posedge clk or negedge reset_n)
         if (!reset_n)  begin rsel_periph_q <= 1'b0; rsel_io_q <= 1'b0; end

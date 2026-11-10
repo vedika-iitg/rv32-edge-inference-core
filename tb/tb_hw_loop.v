@@ -1,18 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// tb_hw_loop.v - tests rtl/hw_loop_unit.v inside a small model of the core's
-// front end, so the unit sees fetch_pc exactly as it would in the real core:
-//   - fetch is 2 instructions ahead of EX (fetch at P+8 when P is in EX)
-//   - a taken branch in EX redirects fetch and squashes the 2 younger slots
-//   - stall cycles freeze everything (fetch_advance = 0)
-// The test records the PCs that EXECUTE (reach EX unsquashed) and compares
-// them with the sequence the spec says (same rule as tests/hwloop_ref.py).
-//
-// Cases: count 0, 1, 2, 5, 100 (3-instruction body); 4-instruction body with
-// random stalls; a taken branch inside the body on the same cycle as the loop
-// jump; a second loop re-armed after the first ends.
-//   iverilog -o tb_hw tb/tb_hw_loop.v rtl/hw_loop_unit.v && vvp tb_hw
-// =============================================================================
+
 module tb_hw_loop;
     reg clk = 0, reset_n = 0;
     always #5 clk = ~clk;

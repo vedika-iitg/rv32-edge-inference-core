@@ -1,21 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// tb_requant_relu.v - Testbench for requantisation and ReLU units
-//
-// Verifies rtl/requant_relu.v (Bhuvana, B3):
-//   1. requant_relu (rqrelu, 2 cycles: start in E1, result valid in E2)
-//      - all golden vectors from tests/gen_m5_vectors.py (B1-B2, m5_golden.py)
-//      - hand-picked edge cases from docs/isa.md (sections 2 and 3 below)
-//      - 1000 pseudo-random accumulators with M = 9252
-//   2. relu_unit (1 cycle) against its golden vectors and docs/isa.md
-//
-// Usage:
-//   python3 tests/gen_m5_vectors.py
-//   iverilog -o sim_out/tb_rq tb/tb_requant_relu.v rtl/requant_relu.v
-//   vvp sim_out/tb_rq
-// Prints one PASS or FAIL line (tools/check_all.sh reads it); failures are
-// listed one per line before it.
-// =============================================================================
+
 module tb_requant_relu;
 
     reg clk = 0;

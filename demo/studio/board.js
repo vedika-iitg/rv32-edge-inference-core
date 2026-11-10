@@ -1,16 +1,4 @@
-// board.js - the laptop end of the UART: talks to sw/tests/mnist_demo.c on
-// the Nexys A7 through the browser's Web Serial API (Chrome or Edge), or to a
-// practice board in JavaScript when no board is connected.
-//
-// Link: USB-UART, 115200 baud, 8N1 (rtl/uart_peripheral.v, divisor 434 at
-// 50 MHz). One image = 1 command byte + 784 pixel bytes = 785 x 10 bits =
-// about 68 ms on the wire. The board's answer is text lines:
-//   ENG <name> <cycles> <instret> <dot4 count> <digit>     one per engine
-//   IMG <non-zero words> <ink pixels>
-//   HID <64 hex characters = 32 hidden values>
-//   SCO <10 signed scores>
-//   RESULT DIGIT=<d> [MISMATCH]
-// Mini demo, Hasini.
+
 "use strict";
 
 // Parse the lines of one answer into a result object (shared by both boards)
@@ -101,10 +89,7 @@ class SerialBoard {
   }
 }
 
-// Practice board: the same answers, computed here. The digit, hidden values
-// and scores come from the real model (model.js); the cycle counts come from
-// formulas fitted to the RTL simulation of mnist_demo (21 Oct), so they are
-// close to, but not, a measurement. The page says PRACTICE while it is used.
+
 class PracticeBoard {
   constructor(log) { this.log = log; this.practice = true; }
   async connect() { this.log("practice board: no FPGA, numbers from the simulation", "info"); }

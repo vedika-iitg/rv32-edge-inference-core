@@ -1,8 +1,4 @@
-// dashboard.js - wires the page together and draws the answer: digit,
-// scores, hidden neurons, the four-engine race, counters and the stress test.
-// Every number shown for an engine is what the board sent (ENG lines);
-// the "Python" check is model.js run on the same 784 bytes.
-// Mini demo, Vedika.
+
 "use strict";
 
 const $ = (id) => document.getElementById(id);

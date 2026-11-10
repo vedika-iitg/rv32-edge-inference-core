@@ -1,17 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// IF_ID.v - stage 1 of the course core: instruction fetch + decode + ID/EX register.
-// The course skeleton (Ritu235/3-Stage-Pipeline, Lab 2) with every TODO filled in.
-// Week 3 (Hasini): the NeuroRV decoder (rtl/neurorv_decode.v) runs next to
-// the base decoder, and its flags travel down ID/EX with the base controls.
-//
-// Facts worth knowing for the viva:
-//   - The IMEM is a synchronous BRAM, so the word arriving now belongs to the
-//     PC sent LAST cycle; that PC is inst_fetch_pc (registered in wb.v).
-//   - While stall_read is 1 (reset, stall) a NOP is decoded instead.
-//   - Registers are NOT read here: src1/src2/rd numbers go into ID/EX and the
-//     register file is read in EX (pipeline.v).
-// =============================================================================
+
 module IF_ID
 #(
     parameter [31:0] RESET = 32'h0000_0000
@@ -72,18 +60,10 @@ reg         illegal_inst;
 // IF: NOP while the pipeline is in reset/stall, else the IMEM word
 assign instruction_o = stall_read_i ? NOP : inst_mem_read_data;
 
-// Exception (week 2 fix, Hasini): the course skeleton set `exception` here, in
-// decode. But decode also sees the 2 wrong-path instructions after a taken
-// branch, and those are squashed later. A program whose last instruction is
-// "j ." fetches whatever follows it (zeros = illegal) and raised a false
-// exception. Now the flag travels down ID/EX as illegal_inst_w and pipeline.v
-// raises the exception only if the instruction is not squashed in EX.
+
 wire bad_fetch = (inst_mem_offset != 2'b00);       // misaligned PC (jalr to odd address)
 
-// Week 3: NeuroRV decode. Our three opcodes (custom-0, custom-1, SYSTEM) are
-// not in the base case statement below, so the base decoder would call them
-// illegal. Instead neurorv_decode decides: a known encoding sets one flag, a
-// reserved one sets nv_illegal (docs/isa.md section 5).
+
 wire nv_dot4, nv_rqrelu, nv_relu, nv_argmax, nv_lp_setup, nv_csr_read, nv_illegal, nv_reads_rd;
 neurorv_decode u_nv_dec (
     .instr(instruction_i),

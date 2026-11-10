@@ -1,14 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// neurorv_decode.v - decoder for the NeuroRV additions (docs/isa.md).
-// Purely combinational: one 32-bit instruction in, one flag per new
-// instruction out. Hasini's custom-0/1 logic from rtl/if_id.v (11 Oct), moved
-// into its own module so it can be tested alone (tb/tb_decoder.v against
-// tests/vectors/decode_vectors.hex from tests/decode_ref.py), plus the counter
-// CSR reads and the "reads rd" flag for the third register read port.
-// In week 3 IF_ID.v instantiates it and puts the flags into ID/EX.
-// Week 2, Hasini.
-// =============================================================================
+
 `include "neurorv_ops.vh"
 
 module neurorv_decode (

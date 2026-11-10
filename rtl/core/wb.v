@@ -1,7 +1,5 @@
 `timescale 1ns/1ps
-// wb.v - stage 3 of the course core (Lab 4B skeleton, TODOs filled in):
-// fetch-PC register, 2-cycle taken-branch stall, store byte-enables and data,
-// load byte/halfword selection with sign or zero extension.
+
 ////////////////////////////////////////////////////////////
 // stage 3: Write Back
 ////////////////////////////////////////////////////////////
@@ -14,7 +12,7 @@ module wb
     input reset,
 
     input        stall_read_i,
-    input        ex_busy_i,          // week 3 (D1): hold the fetch PC while EX is busy
+    input        ex_busy_i,         
     input [31:0] fetch_pc_i,
 
     input        wb_branch_i,

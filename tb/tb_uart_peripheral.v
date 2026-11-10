@@ -1,11 +1,5 @@
 `timescale 1ns/1ps
-// Self-checking unit testbench for rtl/uart_peripheral.v (register map of
-// docs/memory_map.md and sw/include/mmio.h: +0 TXDATA, +4 STATUS, +8 RXDATA).
-// Adapted on 17 Oct from the team's 16 Oct draft testbench to the kit's ports
-// (the soc.v decoder supplies wr_en/rd_en already qualified by the UART page).
-// Uses Hasini's uart_tx / uart_rx at 16 clocks per bit so it runs fast.
-//   iverilog -o tb_uart tb/tb_uart_peripheral.v rtl/uart_peripheral.v \
-//            rtl/uart_tx.v rtl/uart_rx.v && vvp tb_uart
+
 module tb_uart_peripheral;
     localparam CPB = 16;
     reg clk = 0, reset_n = 0;

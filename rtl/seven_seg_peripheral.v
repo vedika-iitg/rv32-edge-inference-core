@@ -1,15 +1,5 @@
 `timescale 1ns/1ps
-// =============================================================================
-// seven_seg_peripheral.v - 8-digit hex display at 0xA000_0000.
-//   +0x0 VALUE  W  8 hex digits; digit 0 (rightmost) = bits 3:0
-//
-// The Nexys A7 has 8 common-anode digits that share one set of segment wires
-// (CA..CG, DP), all ACTIVE LOW. Only one digit is lit at a time; we switch digit
-// every 2^REFRESH_BITS clocks (2^17 / 100 MHz = 1.3 ms, so 8 digits refresh at
-// about 95 Hz, faster than the eye sees flicker). The draft scanned 4 digits at
-// about 24 Hz, which flickers.
-// Week 2, Vidhathri.
-// =============================================================================
+
 module seven_seg_peripheral #(
     parameter REFRESH_BITS = 17                   // use a small value in simulation
 ) (

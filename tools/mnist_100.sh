@@ -1,10 +1,5 @@
 #!/bin/sh
-# mnist_100.sh MNIST_NPZ [BATCHES] - milestone M6: MNIST in simulation matches
-# Python on 100 test images. Runs sw/tests/mnist.c ('d' = dot4 path) on the
-# whole system in Icarus, 10 images per run; mnist.c compares every digit with
-# what the Python int8 model predicts and prints MNIST OK only if all match.
-# Takes about 40 s per batch of 10. Run from the repo root. Week 3, Bhuvana.
-#   sh tools/mnist_100.sh ~/mnist.npz
+
 set -e
 NPZ=${1:?usage: mnist_100.sh path/to/mnist.npz [batches]}
 B=${2:-10}

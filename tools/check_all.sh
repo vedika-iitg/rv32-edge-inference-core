@@ -1,9 +1,5 @@
 #!/bin/sh
-# check_all.sh - the "done" check (weeks 2 to 4). Run from the repo root:
-#     sh tools/check_all.sh
-# Milestone 3 = every unit testbench prints PASS.
-# Milestone 4 (simulation half) = the C programs print the right answer on the
-# full system (core + 64 KB DMEM + UART + 7-seg). The board half is manual.
+
 mkdir -p sim_out
 pass() { echo "  $1"; }
 # skip a check whose files are not committed yet: have FILE... || continue

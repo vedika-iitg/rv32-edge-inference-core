@@ -1,8 +1,5 @@
 #!/bin/sh
-# run_soc.sh PROGRAM [EXPECT] [RX] [RXHEX] - build sw/tests/PROGRAM.c and run
-# it on the whole system in Icarus Verilog (tb/tb_soc.v). Run from the repo root.
-#   sh tools/run_soc.sh hello hello AB
-#   sh tools/run_soc.sh mnist RESULT i sim_out/img.hex     (week 3: send a file too)
+
 set -e
 P=${1:?usage: run_soc.sh PROGRAM [EXPECT] [RX]}
 make -C sw "$P" >/dev/null

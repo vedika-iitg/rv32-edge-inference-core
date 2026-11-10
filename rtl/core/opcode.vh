@@ -1,5 +1,4 @@
-// opcode.vh - base RV32I opcodes and function codes of the course core
-// (Ritu235/3-Stage-Pipeline). The NeuroRV opcodes live in rtl/neurorv_ops.vh.
+
 
 `define OPCODE      6:0
 `define FUNC3       14:12
